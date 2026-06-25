@@ -1,0 +1,41 @@
+# Render Blueprint — Lehulum customer demo (single web service: React + API)
+services:
+  - type: web
+    name: lehulum
+    runtime: node
+    plan: free
+    buildCommand: npm install && npm run build:render
+    startCommand: npm run start
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: 10000
+      # Set in Render dashboard (sync: false = you enter the value):
+      - key: DATABASE_URL
+        sync: false
+      - key: CLERK_SECRET_KEY
+        sync: false
+      - key: VITE_CLERK_PUBLISHABLE_KEY
+        sync: false
+      - key: CLOUDINARY_CLOUD_NAME
+        sync: false
+      - key: CLOUDINARY_API_KEY
+        sync: false
+      - key: CLOUDINARY_API_SECRET
+        sync: false
+      - key: VITE_SUPER_ADMIN_EMAIL
+        sync: false
+      - key: SUPER_ADMIN_EMAIL
+        sync: false
+      # After first deploy, set to your Render URL, e.g. https://lehulum.onrender.com
+      - key: APP_URL
+        sync: false
+      - key: VITE_APP_URL
+        sync: false
+      - key: ALLOWED_ORIGINS
+        sync: false
+      # Same-origin API (frontend + API on one service)
+      - key: VITE_API_URL
+        value: /api
