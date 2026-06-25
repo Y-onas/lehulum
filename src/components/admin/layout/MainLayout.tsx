@@ -3,6 +3,7 @@ import { Outlet, useLocation, useNavigate } from 'react-router';
 import { useClerk, useUser } from '@clerk/clerk-react';
 import { cn } from '@/lib/utils';
 import { adminSignOutRedirectUrl } from '@/lib/auth';
+import { ConfirmProvider } from '@/components/admin/shared/ConfirmProvider';
 import { getStoredAdminAccess, hasAdminPermission, type AdminAccess } from '@/lib/adminAccess';
 import {
   LayoutDashboard, FileText, Heart, Video, Briefcase, Megaphone,
@@ -42,8 +43,8 @@ const navSections: NavSection[] = [
     items: [
       { label: 'Articles', path: '/admin/articles', icon: <FileText size={18} />, permissions: ['articles:create', 'articles:update', 'articles:delete', 'articles:publish', 'articles:review'] },
       { label: 'Stories', path: '/admin/stories', icon: <Heart size={18} />, permissions: ['stories.read', 'stories.create', 'stories.update', 'stories.delete', 'stories.publish'] },
-      { label: 'Tele Health', path: '/admin/telehealth', icon: <Stethoscope size={18} />, permissions: ['telehealth:create', 'telehealth:update', 'telehealth:delete'] },
-      { label: 'Research', path: '/admin/research', icon: <Microscope size={18} />, permissions: ['research:create', 'research:update', 'research:delete'] },
+      { label: 'Tele Health', path: '/admin/telehealth', icon: <Stethoscope size={18} />, permissions: ['telehealth:read', 'telehealth:create', 'telehealth:update', 'telehealth:delete'] },
+      { label: 'Research', path: '/admin/research', icon: <Microscope size={18} />, permissions: ['research:read', 'research:create', 'research:update', 'research:delete'] },
       { label: 'Videos', path: '/admin/videos', icon: <Video size={18} />, permissions: ['videos:create', 'videos:update', 'videos:delete'] },
       { label: 'Works / Missions', path: '/admin/works', icon: <Briefcase size={18} />, permissions: ['works:create', 'works:update', 'works:delete'] },
       { label: 'Campaigns', path: '/admin/campaigns', icon: <Megaphone size={18} />, permissions: ['campaigns:create', 'campaigns:update', 'campaigns:delete'] },
@@ -153,6 +154,7 @@ export default function MainLayout() {
   };
 
   return (
+    <ConfirmProvider>
     <div className="flex h-screen bg-[#f0efea] text-gray-800 overflow-hidden">
       {/* Mobile overlay */}
       {mobileOpen && (
@@ -339,5 +341,6 @@ export default function MainLayout() {
         </div>
       )}
     </div>
+    </ConfirmProvider>
   );
 }

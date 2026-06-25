@@ -5,6 +5,7 @@ import { requirePermission } from '../rbac/rbac.middleware.js';
 import { validateBody } from '../../shared/middleware/validate.middleware.js';
 import * as contactService from './contact.service.js';
 import { logAuditAction } from '../audit-logs/audit-logs.service.js';
+import { getLimitOffsetParams } from '../../shared/utils/pagination.js';
 
 const router = Router();
 
@@ -40,12 +41,13 @@ router.get(
   requirePermission('contact:view'),
   async (req, res, next) => {
     try {
-      const { status, limit = '20', offset = '0' } = req.query;
+      const { status } = req.query;
+      const { limit, offset } = getLimitOffsetParams(req.query);
 
       const submissions = await contactService.listContactSubmissions({
         status: status as string,
-        limit: parseInt(limit as string),
-        offset: parseInt(offset as string),
+        limit,
+        offset,
       });
 
       res.json({ success: true, data: submissions });

@@ -5,20 +5,22 @@ import { validateBody } from '../../shared/middleware/validate.middleware.js';
 import * as worksService from './works.service.js';
 import * as validation from './works.validation.js';
 import { logAuditAction } from '../audit-logs/audit-logs.service.js';
+import { getLimitOffsetParams } from '../../shared/utils/pagination.js';
 
 const router = Router();
 
 // Public endpoint
 router.get('/', async (req, res, next) => {
   try {
-    const { status, locationId, featured, limit = '20', offset = '0' } = req.query;
+    const { status, locationId, featured } = req.query;
+    const { limit, offset } = getLimitOffsetParams(req.query);
 
     const works = await worksService.listWorks({
       status: status as string,
       locationId: locationId as string,
       featured: featured === 'true' ? true : featured === 'false' ? false : undefined,
-      limit: parseInt(limit as string),
-      offset: parseInt(offset as string),
+      limit,
+      offset,
     });
 
     res.json({ success: true, data: works });

@@ -5,6 +5,7 @@ import { toast } from 'sonner';
 import PageHeader from '@/components/admin/shared/PageHeader';
 import { Button } from '@/components/ui/button';
 import { useAdminAPI } from '@/lib/api-client';
+import { useConfirm } from '@/components/admin/shared/ConfirmProvider';
 
 interface CampaignRow {
   id: string;
@@ -42,6 +43,7 @@ function formatMoney(value: unknown, currency = 'ETB') {
 export default function Campaigns() {
   const navigate = useNavigate();
   const api = useAdminAPI();
+  const confirm = useConfirm();
   const [campaigns, setCampaigns] = useState<CampaignRow[]>([]);
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState('all');
@@ -78,7 +80,13 @@ export default function Campaigns() {
   }, [campaigns, filter, search]);
 
   const handleDelete = async (campaign: CampaignRow) => {
-    if (!window.confirm(`Delete "${campaign.title}"?`)) return;
+    const ok = await confirm({
+      title: 'Delete campaign?',
+      description: `This will permanently delete "${campaign.title}". This action cannot be undone.`,
+      confirmLabel: 'Delete',
+      variant: 'destructive',
+    });
+    if (!ok) return;
 
     try {
       setDeletingId(campaign.id);

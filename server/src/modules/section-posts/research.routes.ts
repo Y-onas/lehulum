@@ -47,7 +47,7 @@ router.get('/public/:idOrSlug', async (req, res, next) => {
 
 router.use(requireAuth);
 
-router.get('/', requirePermission('research:create'), async (req: AuthRequest, res, next) => {
+router.get('/', requirePermission('research:read'), async (req: AuthRequest, res, next) => {
   try {
     const params = sectionPostQuerySchema.parse(req.query);
     const result = await researchService.listPosts({
@@ -64,7 +64,7 @@ router.get('/', requirePermission('research:create'), async (req: AuthRequest, r
   }
 });
 
-router.get('/:idOrSlug', requirePermission('research:create'), async (req, res, next) => {
+router.get('/:idOrSlug', requirePermission('research:read'), async (req, res, next) => {
   try {
     const post = await researchService.getPostByIdOrSlug(String(req.params.idOrSlug));
     res.json({ success: true, data: post });

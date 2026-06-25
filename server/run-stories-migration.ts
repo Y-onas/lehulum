@@ -1,14 +1,20 @@
 import { config } from 'dotenv';
 import { readFileSync } from 'fs';
-import { pool } from './src/config/database.js';
+import { join, dirname } from 'path';
+import { fileURLToPath } from 'url';
 
-// Load environment variables
-config({ path: '../.env' });
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = dirname(__filename);
+
+// Load environment variables before importing database pool
+config({ path: join(__dirname, '../.env') });
 
 async function runStoriesMigration() {
+  const { pool } = await import('./src/config/database.js');
+
   try {
     console.log('🚀 Running Stories migration...');
-    
+
     // Check if stories table already exists
     const checkTable = await pool.query(`
       SELECT EXISTS (
@@ -17,16 +23,19 @@ async function runStoriesMigration() {
         AND table_name = 'stories'
       );
     `);
-    
+
     if (checkTable.rows[0].exists) {
       console.log('✓ Stories tables already exist, skipping migration');
-      process.exit(0);
+      return;
     }
-    
+
     // Read and execute migration
-    const sql = readFileSync('./server/src/db/migrations/004_stories_system.sql', 'utf8');
+    const sql = readFileSync(
+      join(__dirname, 'src/db/migrations/004_stories_system.sql'),
+      'utf8',
+    );
     await pool.query(sql);
-    
+
     console.log('✅ Stories migration completed successfully!');
     console.log('Tables created:');
     console.log('  - story_types (with 4 default types)');
@@ -34,11 +43,11 @@ async function runStoriesMigration() {
     console.log('  - story_topics');
     console.log('  - story_blocks');
     console.log('  - story_impact_stats');
-    
-    process.exit(0);
   } catch (error: any) {
     console.error('❌ Migration failed:', error.message);
-    process.exit(1);
+    process.exitCode = 1;
+  } finally {
+    await pool.end();
   }
 }
 

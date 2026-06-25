@@ -1,12 +1,22 @@
 import { config } from 'dotenv';
 import { readFileSync } from 'fs';
-import { pool } from './src/config/database.js';
+import { join, dirname } from 'path';
+import { fileURLToPath } from 'url';
 
-config({ path: '.env' });
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = dirname(__filename);
+
+// Load environment variables before importing database pool
+config({ path: join(__dirname, '../.env') });
 
 async function runStoryVideoMigration() {
+  const { pool } = await import('./src/config/database.js');
+
   try {
-    const sql = readFileSync('./server/src/db/migrations/005_story_video_blocks.sql', 'utf8');
+    const sql = readFileSync(
+      join(__dirname, 'src/db/migrations/005_story_video_blocks.sql'),
+      'utf8',
+    );
     await pool.query(sql);
     console.log('Story video block migration completed successfully.');
   } catch (error: any) {

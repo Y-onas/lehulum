@@ -5,13 +5,15 @@ import { logger } from '../../config/logger.js';
 
 const env = validateEnv();
 
-export async function handleClerkWebhook(payload: any, headers: any) {
-  // Verify webhook signature
-  const wh = new Webhook(env.CLERK_WEBHOOK_SECRET);
+export async function handleClerkWebhook(
+  payload: string | Buffer,
+  headers: Record<string, string | string[] | undefined>
+) {
+  const wh = new Webhook(env.CLERK_WEBHOOK_SECRET!);
   let evt;
 
   try {
-    evt = wh.verify(JSON.stringify(payload), headers) as any;
+    evt = wh.verify(payload, headers) as any;
   } catch (err) {
     logger.error('Clerk webhook verification failed:', err);
     throw new Error('Invalid webhook signature');

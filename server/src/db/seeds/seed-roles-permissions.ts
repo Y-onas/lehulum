@@ -9,11 +9,10 @@ export async function seedRolesAndPermissions() {
   );
 
   if (existing && existing.role_count >= 7 && existing.perm_count >= 40) {
-    logger.info('↷ Roles and permissions already seeded');
-    return;
+    logger.info('↷ Roles and permissions already seeded (applying incremental updates)');
+  } else {
+    logger.info('Seeding roles and permissions...');
   }
-
-  logger.info('Seeding roles and permissions...');
 
   // Define roles
   const roles = [
@@ -43,11 +42,13 @@ export async function seedRolesAndPermissions() {
     { id: 'stories.publish', name: 'Publish stories', group: 'Stories' },
 
     // Tele Health
+    { id: 'telehealth:read', name: 'View tele health posts', group: 'Tele Health' },
     { id: 'telehealth:create', name: 'Create tele health posts', group: 'Tele Health' },
     { id: 'telehealth:update', name: 'Update tele health posts', group: 'Tele Health' },
     { id: 'telehealth:delete', name: 'Delete tele health posts', group: 'Tele Health' },
 
     // Research
+    { id: 'research:read', name: 'View research posts', group: 'Research' },
     { id: 'research:create', name: 'Create research posts', group: 'Research' },
     { id: 'research:update', name: 'Update research posts', group: 'Research' },
     { id: 'research:delete', name: 'Delete research posts', group: 'Research' },
@@ -134,8 +135,8 @@ export async function seedRolesAndPermissions() {
     content_manager: [
       'articles:create', 'articles:update', 'articles:delete', 'articles:publish',
       'stories.read', 'stories.create', 'stories.update', 'stories.delete', 'stories.publish',
-      'telehealth:create', 'telehealth:update', 'telehealth:delete',
-      'research:create', 'research:update', 'research:delete',
+      'telehealth:read', 'telehealth:create', 'telehealth:update', 'telehealth:delete',
+      'research:read', 'research:create', 'research:update', 'research:delete',
       'media:upload', 'media:update', 'videos:create', 'videos:update',
       'works:create', 'works:update', 'reports:create', 'reports:update',
       'team:create', 'team:update', 'locations:manage', 'topics:manage',
@@ -143,6 +144,7 @@ export async function seedRolesAndPermissions() {
     medical_reviewer: [
       'articles:update', 'articles:review', 'articles:publish',
       'stories.read', 'stories.update', 'stories.publish',
+      'telehealth:read', 'research:read',
     ],
     campaign_manager: [
       'campaigns:create', 'campaigns:update', 'campaigns:delete',
@@ -156,7 +158,7 @@ export async function seedRolesAndPermissions() {
     finance_viewer: [
       'donations:view', 'donations:export', 'audit:view', 'users:view',
     ],
-    viewer: [], // Read-only, no write permissions
+    viewer: ['telehealth:read', 'research:read', 'stories.read'],
   };
 
   // Insert role-permission mappings

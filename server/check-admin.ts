@@ -5,6 +5,37 @@ dotenv.config({ path: '.env' });
 
 const { Pool } = pg;
 
+const verbose = process.argv.includes('--verbose');
+
+function maskEmail(email: string | null | undefined): string {
+  if (!email) return 'Not set';
+  if (verbose) return email;
+
+  const [local, domain] = email.split('@');
+  if (!domain) return '***';
+  const maskedLocal = local.length <= 1 ? '*' : `${local[0]}***`;
+  return `${maskedLocal}@${domain}`;
+}
+
+function maskName(name: string | null | undefined): string {
+  if (!name) return 'Not set';
+  if (verbose) return name;
+
+  return name
+    .trim()
+    .split(/\s+/)
+    .map((part) => (part.length <= 1 ? '*' : `${part[0]}***`))
+    .join(' ');
+}
+
+function maskIdentifier(id: string | null | undefined): string {
+  if (!id) return 'Not set';
+  if (verbose) return id;
+  if (id.length <= 8) return '***';
+
+  return `${id.slice(0, 4)}...${id.slice(-4)}`;
+}
+
 async function checkAndCreateAdmin() {
   const pool = new Pool({
     connectionString: process.env.DATABASE_URL,
@@ -20,18 +51,22 @@ async function checkAndCreateAdmin() {
     console.log(`Found ${admins.length} admin user(s):\n`);
     if (admins.length > 0) {
       admins.forEach(admin => {
-        console.log(`  - ${admin.email} (${admin.role_id})`);
-        console.log(`    ID: ${admin.id}`);
-        console.log(`    Clerk ID: ${admin.clerk_user_id || 'Not set'}`);
-        console.log(`    Name: ${admin.name}\n`);
+        console.log(`  - ${maskEmail(admin.email)} (${admin.role_id})`);
+        console.log(`    ID: ${maskIdentifier(admin.id)}`);
+        console.log(`    Clerk ID: ${maskIdentifier(admin.clerk_user_id)}`);
+        console.log(`    Name: ${maskName(admin.name)}\n`);
       });
+      if (!verbose) {
+        console.log('  (Run with --verbose to show full admin identifiers)\n');
+      }
     } else {
       console.log('  No admin users found in database.\n');
     }
 
     // Check super admin email from env
-    const superAdminEmail = process.env.VITE_SUPER_ADMIN_EMAIL;
-    console.log(`📧 Super Admin Email (from .env): ${superAdminEmail}\n`);
+    const superAdminEmail =
+      process.env.SUPER_ADMIN_EMAIL ?? process.env.VITE_SUPER_ADMIN_EMAIL;
+    console.log(`📧 Super Admin Email (from .env): ${maskEmail(superAdminEmail)}\n`);
 
     // Check if super admin exists
     const existingSuperAdmin = admins.find(a => a.email === superAdminEmail);

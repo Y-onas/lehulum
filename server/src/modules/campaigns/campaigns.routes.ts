@@ -5,20 +5,22 @@ import { validateBody } from '../../shared/middleware/validate.middleware.js';
 import * as campaignsService from './campaigns.service.js';
 import * as validation from './campaigns.validation.js';
 import { logAuditAction } from '../audit-logs/audit-logs.service.js';
+import { getLimitOffsetParams } from '../../shared/utils/pagination.js';
 
 const router = Router();
 
 // Public endpoint to list campaigns
 router.get('/', async (req, res, next) => {
   try {
-    const { status, featured, locationId, limit = '20', offset = '0' } = req.query;
+    const { status, featured, locationId } = req.query;
+    const { limit, offset } = getLimitOffsetParams(req.query);
 
     const campaigns = await campaignsService.listCampaigns({
       status: status as string,
       featured: featured === 'true' ? true : featured === 'false' ? false : undefined,
       locationId: locationId as string,
-      limit: parseInt(limit as string),
-      offset: parseInt(offset as string),
+      limit,
+      offset,
     });
 
     res.json({ success: true, data: campaigns });

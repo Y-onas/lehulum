@@ -5,6 +5,7 @@ import PageHeader from '@/components/admin/shared/PageHeader';
 import SearchFilter from '@/components/admin/shared/SearchFilter';
 import StatusBadge from '@/components/admin/shared/StatusBadge';
 import { useAdminAPI } from '@/lib/api-client';
+import { useConfirm } from '@/components/admin/shared/ConfirmProvider';
 import { toast } from 'sonner';
 
 interface Story {
@@ -36,6 +37,7 @@ const statusLabels: Record<string, string> = {
 export default function StoriesPage() {
   const navigate = useNavigate();
   const api = useAdminAPI();
+  const confirm = useConfirm();
   const [stories, setStories] = useState<Story[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
@@ -74,7 +76,13 @@ export default function StoriesPage() {
 
   const handleDelete = async (id: string, e: React.MouseEvent) => {
     e.stopPropagation();
-    if (!confirm('Move this story to trash?')) return;
+    const ok = await confirm({
+      title: 'Move story to trash?',
+      description: 'This story will be moved to trash and removed from the public site.',
+      confirmLabel: 'Move to trash',
+      variant: 'destructive',
+    });
+    if (!ok) return;
 
     try {
       await api.delete(`/stories/${id}`);

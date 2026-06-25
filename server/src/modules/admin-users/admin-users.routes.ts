@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { requireAuth } from '../auth/auth.middleware.js';
+import { requireAuth, requireClerkAuth, type ClerkAuthRequest } from '../auth/auth.middleware.js';
 import { requirePermission } from '../rbac/rbac.middleware.js';
 import { validateEnv } from '../../config/env.js';
 import * as adminService from './admin-users.service.js';
@@ -7,41 +7,16 @@ import { logAuditAction } from '../audit-logs/audit-logs.service.js';
 
 const router = Router();
 
-// Public endpoint - check if user has admin access (no auth required, just Clerk user ID)
-router.get('/me', async (req, res, next) => {
+// Bootstrap endpoint: verify Clerk session, then resolve or provision admin access
+router.get('/me', requireClerkAuth, async (req: ClerkAuthRequest, res, next) => {
   try {
-    const clerkUserId = req.headers['x-clerk-user-id'] as string;
-    
-    console.log('[/admin/me] Request received with Clerk User ID:', clerkUserId);
-    
-    if (!clerkUserId) {
-      console.log('[/admin/me] ❌ No Clerk User ID provided in header');
-      return res.status(401).json({ success: false, error: 'No user ID provided' });
-    }
+    const { clerkUserId, email, firstName, lastName, imageUrl } = req.clerkUser!;
 
     let admin = await adminService.getAdminByClerkId(clerkUserId);
-    console.log('[/admin/me] Admin lookup result:', admin ? `Found: ${admin.email}` : 'Not found');
-    
+
     // If admin doesn't exist, check if this is the super admin's first login
     if (!admin) {
-      console.log('[/admin/me] Admin not in database, checking with Clerk API...');
-      const superAdminEmail = validateEnv().SUPER_ADMIN_EMAIL;
-      
-      const clerkResponse = await fetch(`https://api.clerk.com/v1/users/${clerkUserId}`, {
-        headers: {
-          'Authorization': `Bearer ${process.env.CLERK_SECRET_KEY}`,
-        }
-      });
-      
-      if (!clerkResponse.ok) {
-        console.log('[/admin/me] ❌ Failed to fetch from Clerk API:', clerkResponse.status);
-        return res.status(500).json({ success: false, error: 'Failed to verify user with Clerk' });
-      }
-      
-      const clerkUser: any = await clerkResponse.json();
-      const email: string | undefined = clerkUser.email_addresses?.[0]?.email_address;
-      console.log('[/admin/me] Clerk user email:', email);
-      console.log('[/admin/me] Super admin email from env:', superAdminEmail);
+      const superAdminEmail = validateEnv().SUPER_ADMIN_EMAIL.toLowerCase();
 
       if (!email) {
         return res.status(400).json({ success: false, error: 'Clerk user email not found' });
@@ -53,59 +28,42 @@ router.get('/me', async (req, res, next) => {
           return res.status(403).json({ success: false, error: 'Admin account is suspended' });
         }
 
-        console.log('[/admin/me] Found granted admin access by email, binding Clerk User ID');
         admin = await adminService.bindAdminToClerkUser(grantedAdmin.id, clerkUserId);
       }
-      
+
       const isSuperAdmin = email === superAdminEmail;
-      console.log('[/admin/me] Is super admin?', isSuperAdmin);
-      
+
       if (!admin && isSuperAdmin) {
-        console.log('[/admin/me] ✅ Creating super admin account...');
-        
-        // Auto-create super admin on first login
-        const name = `${clerkUser.first_name || ''} ${clerkUser.last_name || ''}`.trim() || email;
-        const avatarUrl = clerkUser.image_url;
+        const name = `${firstName || ''} ${lastName || ''}`.trim() || email;
         const userId = `u-${Date.now()}`;
-        
+
         await adminService.createAdmin({
           id: userId,
           clerk_user_id: clerkUserId,
           email,
           name,
-          avatar_url: avatarUrl,
+          avatar_url: imageUrl || undefined,
           role_id: 'super_admin',
         });
-        
-        console.log('[/admin/me] ✅ Super admin created successfully');
-        
-        // Fetch the newly created admin
+
         admin = await adminService.getAdminByClerkId(clerkUserId);
       } else if (!admin) {
-        console.log('[/admin/me] ❌ User email does not match super admin email');
-        return res.status(403).json({ 
-          success: false, 
+        return res.status(403).json({
+          success: false,
           error: 'User is not authorized as admin',
-          debug: {
-            userEmail: email,
-            expectedEmail: superAdminEmail
-          }
         });
       }
     }
-    
+
     if (admin && admin.status === 'suspended') {
-      console.log('[/admin/me] ❌ Admin account is suspended');
       return res.status(403).json({ success: false, error: 'Admin account is suspended' });
     }
 
     const permissions = await adminService.getRolePermissions(admin.role_id);
     const adminWithPermissions = { ...admin, permissions };
 
-    console.log('[/admin/me] ✅ Success, returning admin data');
     return res.json({ success: true, admin: adminWithPermissions });
   } catch (error) {
-    console.error('[/admin/me] ❌ Error:', error);
     return next(error);
   }
 });

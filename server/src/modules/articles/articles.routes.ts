@@ -58,10 +58,12 @@ router.get('/:id', async (req, res, next) => {
   }
 });
 
-// Create article (protected)
+// Protected routes - require authentication
+router.use(requireAuth);
+
+// Create article
 router.post(
   '/',
-  requireAuth,
   requirePermission('articles:create'),
   validateBody(validation.createArticleSchema),
   async (req: any, res, next) => {

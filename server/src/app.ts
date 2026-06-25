@@ -27,6 +27,9 @@ const clientDist = path.resolve(process.cwd(), 'dist');
 export function createApp() {
   const app = express();
 
+  // Clerk webhooks need the raw body for Svix signature verification
+  app.use('/api/auth/webhooks/clerk', express.raw({ type: 'application/json' }));
+
   // Middleware
   app.use(express.json({ limit: '10mb' }));
   app.use(express.urlencoded({ extended: true }));

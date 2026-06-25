@@ -193,10 +193,9 @@ CREATE TABLE IF NOT EXISTS works (
   created_by VARCHAR(50) REFERENCES admin_users(id),
   updated_by VARCHAR(50) REFERENCES admin_users(id),
   created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
-  updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+  updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+  CHECK (date_started IS NULL OR date_completed IS NULL OR date_completed >= date_started)
 );
-
-CREATE INDEX idx_works_slug ON works(slug);
 CREATE INDEX idx_works_status ON works(status);
 CREATE INDEX idx_works_featured ON works(featured);
 CREATE INDEX idx_works_location ON works(location_id);
@@ -227,7 +226,8 @@ CREATE TABLE IF NOT EXISTS campaigns (
   created_by VARCHAR(50) REFERENCES admin_users(id),
   updated_by VARCHAR(50) REFERENCES admin_users(id),
   created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
-  updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+  updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+  CHECK (start_date IS NULL OR end_date IS NULL OR end_date >= start_date)
 );
 
 CREATE INDEX idx_campaigns_slug ON campaigns(slug);

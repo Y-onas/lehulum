@@ -47,7 +47,7 @@ router.get('/public/:idOrSlug', async (req, res, next) => {
 
 router.use(requireAuth);
 
-router.get('/', requirePermission('telehealth:create'), async (req: AuthRequest, res, next) => {
+router.get('/', requirePermission('telehealth:read'), async (req: AuthRequest, res, next) => {
   try {
     const params = sectionPostQuerySchema.parse(req.query);
     const result = await teleHealthService.listPosts({
@@ -64,7 +64,7 @@ router.get('/', requirePermission('telehealth:create'), async (req: AuthRequest,
   }
 });
 
-router.get('/:idOrSlug', requirePermission('telehealth:create'), async (req, res, next) => {
+router.get('/:idOrSlug', requirePermission('telehealth:read'), async (req, res, next) => {
   try {
     const post = await teleHealthService.getPostByIdOrSlug(String(req.params.idOrSlug));
     res.json({ success: true, data: post });

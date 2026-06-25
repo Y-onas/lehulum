@@ -107,6 +107,7 @@ export async function runMigrations() {
     '008_site_motto.sql',
     '009_telehealth_research_story_types.sql',
     '010_telehealth_research_posts.sql',
+    '011_work_campaign_date_checks.sql',
   ];
 
   for (const migration of migrations) {

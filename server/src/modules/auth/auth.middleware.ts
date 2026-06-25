@@ -16,6 +16,56 @@ export interface AuthRequest extends Request {
   };
 }
 
+export interface ClerkAuthRequest extends Request {
+  clerkUser?: {
+    clerkUserId: string;
+    email?: string;
+    firstName?: string | null;
+    lastName?: string | null;
+    imageUrl?: string | null;
+  };
+}
+
+export async function requireClerkAuth(
+  req: ClerkAuthRequest,
+  res: Response,
+  next: NextFunction
+) {
+  try {
+    const authHeader = req.headers.authorization;
+    if (!authHeader?.startsWith('Bearer ')) {
+      throw new ApiError(401, 'No authorization token provided');
+    }
+
+    const token = authHeader.substring(7);
+
+    let verified;
+    try {
+      verified = await clerkClient.verifyToken(token);
+    } catch (error) {
+      logger.error('Clerk token verification failed:', error);
+      throw new ApiError(401, 'Invalid or expired token');
+    }
+
+    const clerkProfile = await clerkClient.users.getUser(verified.sub);
+    const email = clerkProfile.emailAddresses
+      .find((entry) => entry.id === clerkProfile.primaryEmailAddressId)
+      ?.emailAddress?.toLowerCase();
+
+    req.clerkUser = {
+      clerkUserId: verified.sub,
+      email,
+      firstName: clerkProfile.firstName,
+      lastName: clerkProfile.lastName,
+      imageUrl: clerkProfile.imageUrl,
+    };
+
+    next();
+  } catch (error) {
+    next(error);
+  }
+}
+
 export async function requireAuth(req: AuthRequest, res: Response, next: NextFunction) {
   try {
     const authHeader = req.headers.authorization;

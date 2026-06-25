@@ -65,7 +65,7 @@ export async function createTeamMember(data: any) {
       id, data.name, slug, data.role || null, data.specialty || null,
       data.bio || null, data.imageId || null, data.email || null,
       data.phone || null, data.department || null, data.qualifications || null,
-      data.yearsExperience || null, data.featured || false,
+      data.yearsExperience ?? null, data.featured || false,
       data.published !== false, data.sortOrder || 0,
       JSON.stringify(data.socialLinks || [])
     ]

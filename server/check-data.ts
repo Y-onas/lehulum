@@ -101,6 +101,24 @@ async function checkData() {
       console.log(`   ⚠️  ${campaigns.null_goal} campaigns have NULL goal_amount`);
     }
 
+    if (parseInt(campaigns.no_image) > 0) {
+      issues.push({
+        table: 'campaigns',
+        issue: 'Campaigns with missing hero_image_id',
+        count: parseInt(campaigns.no_image)
+      });
+      console.log(`   ⚠️  ${campaigns.no_image} campaigns have no hero_image_id`);
+    }
+
+    if (parseInt(campaigns.no_slug) > 0) {
+      issues.push({
+        table: 'campaigns',
+        issue: 'Campaigns with missing slug',
+        count: parseInt(campaigns.no_slug)
+      });
+      console.log(`   ⚠️  ${campaigns.no_slug} campaigns have no slug`);
+    }
+
     // Check Team Members
     console.log('\n👥 Checking team members...');
     const teamResult = await pool.query(`
@@ -121,6 +139,15 @@ async function checkData() {
         count: parseInt(team.no_photo)
       });
       console.log(`   ⚠️  ${team.no_photo} team members have no photo`);
+    }
+
+    if (parseInt(team.no_slug) > 0) {
+      issues.push({
+        table: 'team_members',
+        issue: 'Team members with missing slug',
+        count: parseInt(team.no_slug)
+      });
+      console.log(`   ⚠️  ${team.no_slug} team members have no slug`);
     }
 
     // Check Videos
@@ -145,6 +172,15 @@ async function checkData() {
       console.log(`   ⚠️  ${videos.no_url} videos have no youtube_url`);
     }
 
+    if (parseInt(videos.no_thumbnail) > 0) {
+      issues.push({
+        table: 'videos',
+        issue: 'Videos with missing thumbnail_url',
+        count: parseInt(videos.no_thumbnail)
+      });
+      console.log(`   ⚠️  ${videos.no_thumbnail} videos have no thumbnail_url`);
+    }
+
     // Check Locations
     console.log('\n📍 Checking locations...');
     const locationsResult = await pool.query(`
@@ -167,7 +203,17 @@ async function checkData() {
         COUNT(*) FILTER (WHERE hero_image_id IS NULL) as no_image
       FROM works
     `);
-    console.log(`   Total works: ${worksResult.rows[0].total}`);
+    const works = worksResult.rows[0];
+    console.log(`   Total works: ${works.total}`);
+
+    if (parseInt(works.no_image) > 0) {
+      issues.push({
+        table: 'works',
+        issue: 'Works with missing hero_image_id',
+        count: parseInt(works.no_image)
+      });
+      console.log(`   ⚠️  ${works.no_image} works have no hero_image_id`);
+    }
 
     // Summary
     console.log('\n' + '='.repeat(60));

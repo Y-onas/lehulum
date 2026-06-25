@@ -57,11 +57,9 @@
       try {
         // Clear localStorage
         const keysCleared = [];
-        for (let key in localStorage) {
-          if (localStorage.hasOwnProperty(key)) {
-            keysCleared.push(key);
-            localStorage.removeItem(key);
-          }
+        for (const key of Object.keys(localStorage)) {
+          keysCleared.push(key);
+          localStorage.removeItem(key);
         }
         
         // Show status

@@ -7,7 +7,7 @@ Complete CRUD operations for managing patient stories and reports.
 - **Full CRUD Operations**: Create, Read, Update, Delete stories
 - **Soft Delete**: Stories moved to trash can be restored
 - **Story Types**: Patient Story, Outreach Report, Impact Story, Team Story
-- **Rich Content Blocks**: Paragraph, Quote, Image, Impact Numbers, Donation CTA, Campaign Box
+- **Rich Content Blocks**: Paragraph, Quote, Image, Video, Impact Numbers, Donation CTA, Campaign Box
 - **Impact Statistics**: Track and display impact metrics
 - **Featured Stories**: Highlight important stories
 - **Topics & Locations**: Categorize stories by topic and location
@@ -68,9 +68,10 @@ scheduled   ↓          ↓
 2. **intro_paragraph** - Introduction/lead paragraph
 3. **quote** - Pull quote with optional author
 4. **image** - Image with caption and credit
-5. **impact_numbers** - Statistics display
-6. **donation_cta** - Call-to-action for donations
-7. **campaign_box** - Link to related campaign
+5. **video** - Embedded video (YouTube or TikTok) with optional caption
+6. **impact_numbers** - Statistics display
+7. **donation_cta** - Call-to-action for donations
+8. **campaign_box** - Link to related campaign
 
 ## Query Parameters
 

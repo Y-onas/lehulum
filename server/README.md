@@ -164,6 +164,15 @@ Migrations are SQL files in `server/src/db/migrations/`:
 
 - `001_init_schema.sql` - Core tables (roles, permissions, admin_users, topics, locations, media, articles, videos, works, campaigns)
 - `002_additional_tables.sql` - Additional tables (donation_packages, donation_interests, reports, team, pages, settings, contact, outreach, audit_logs, faq)
+- `003_add_social_links.sql` - `social_links` JSONB column on `team_members`
+- `004_stories_system.sql` - Stories module (`story_types`, `stories`, `story_topics`, `story_blocks`, `story_impact_stats`)
+- `005_story_video_blocks.sql` - Adds `video` to allowed `story_blocks` types
+- `006_add_work_project_type.sql` - `project_type` column on `works` (default: Mission)
+- `007_site_about_fields.sql` - About/branding fields on `site_settings` (tagline, mission, vision, history, values)
+- `008_site_motto.sql` - `motto` column on `site_settings`; updates default tagline
+- `009_telehealth_research_story_types.sql` - Tele Health and Research story types
+- `010_telehealth_research_posts.sql` - `tele_health_posts` and `research_posts` tables
+- `011_work_campaign_date_checks.sql` - Date-range checks on `works` and `campaigns`
 
 ## Audit Logging
 

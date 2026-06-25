@@ -13,13 +13,13 @@ router.get('/me', requireAuth, async (req: any, res) => {
   });
 });
 
-// Clerk webhook endpoint
+// Clerk webhook endpoint (body parsed as raw Buffer in app.ts for Svix verification)
 router.post('/webhooks/clerk', async (req, res, next) => {
   try {
     const svixHeaders = {
-      'svix-id': req.headers['svix-id'],
-      'svix-timestamp': req.headers['svix-timestamp'],
-      'svix-signature': req.headers['svix-signature'],
+      'svix-id': req.headers['svix-id'] as string,
+      'svix-timestamp': req.headers['svix-timestamp'] as string,
+      'svix-signature': req.headers['svix-signature'] as string,
     };
 
     await handleClerkWebhook(req.body, svixHeaders);

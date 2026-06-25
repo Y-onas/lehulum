@@ -62,8 +62,8 @@ export async function createLocation(data: {
       slug,
       data.region || null,
       data.description || null,
-      data.latitude || null,
-      data.longitude || null,
+      data.latitude ?? null,
+      data.longitude ?? null,
       data.featured || false,
     ]
   );

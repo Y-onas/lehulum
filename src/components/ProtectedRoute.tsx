@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router';
-import { useUser } from '@clerk/clerk-react';
+import { useAuth, useUser } from '@clerk/clerk-react';
 import { adminLoginUrl } from '@/lib/auth';
 import { clearStoredAdminAccess } from '@/lib/adminAccess';
 
@@ -11,6 +11,7 @@ interface ProtectedRouteProps {
 
 export default function ProtectedRoute({ children, requiredRoles }: ProtectedRouteProps) {
   const { user, isLoaded } = useUser();
+  const { getToken } = useAuth();
   const navigate = useNavigate();
   const [isAuthorized, setIsAuthorized] = useState<boolean | null>(null);
   const [error, setError] = useState<string>('');
@@ -33,9 +34,14 @@ export default function ProtectedRoute({ children, requiredRoles }: ProtectedRou
         console.log('[ProtectedRoute] Calling API:', `${apiUrl}/admin/me`);
         console.log('[ProtectedRoute] With Clerk User ID:', user.id);
         
+        const token = await getToken();
+        if (!token) {
+          throw new Error('Failed to obtain authentication token');
+        }
+
         const response = await fetch(`${apiUrl}/admin/me`, {
           headers: {
-            'x-clerk-user-id': user.id,
+            Authorization: `Bearer ${token}`,
           },
         });
 
@@ -80,7 +86,7 @@ export default function ProtectedRoute({ children, requiredRoles }: ProtectedRou
     }
 
     checkAccess();
-  }, [user, isLoaded, navigate, requiredRoles]);
+  }, [user, isLoaded, navigate, requiredRoles, getToken]);
 
   // Loading state
   if (!isLoaded || isAuthorized === null) {
