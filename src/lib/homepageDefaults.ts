@@ -1,0 +1,223 @@
+import type { Article, FaqItem, HomepageConfig, ImpactStat, SiteSettings, Work } from '@/types/content';
+
+export const DEFAULT_IMPACT_STATS: ImpactStat[] = [
+  {
+    id: 'default-s1',
+    number: '2,400+',
+    label: 'Patients Screened',
+    description: 'Across mobile clinics and screening missions.',
+    image: '/images/impact-1.jpg',
+  },
+  {
+    id: 'default-s2',
+    number: '25+',
+    label: 'Communities Reached',
+    description: 'Towns and regions served across Africa.',
+    image: '/images/impact-2.jpg',
+  },
+  {
+    id: 'default-s3',
+    number: '680+',
+    label: 'Consultations Completed',
+    description: 'Specialist ENT consultations delivered.',
+    image: '/images/impact-3.jpg',
+  },
+];
+
+export const DEFAULT_FAQ_ITEMS: FaqItem[] = [
+  {
+    id: 'default-f1',
+    question: 'What is ENT care?',
+    answer:
+      'ENT (Ear, Nose, and Throat) care covers conditions affecting hearing, balance, sinuses, throat, and related areas. Our outreach brings specialist ENT services to communities without local access.',
+  },
+  {
+    id: 'default-f2',
+    question: 'How are donations used?',
+    answer:
+      'Donations directly fund mobile clinics, hearing tests, medicine, transport for patients, hearing aids, and full outreach campaign days.',
+  },
+  {
+    id: 'default-f3',
+    question: 'Can I request an outreach visit to my town?',
+    answer:
+      'Yes. Use our Contact page to submit an outreach request. We prioritize communities with demonstrated need and local health partner support.',
+  },
+  {
+    id: 'default-f4',
+    question: 'How do you protect patient privacy?',
+    answer:
+      'All patient stories require confirmed consent. Names are anonymized unless explicitly approved. Medical content is reviewed before publication.',
+  },
+  {
+    id: 'default-f5',
+    question: 'Do you work with local hospitals?',
+    answer:
+      'Yes. Every mission partners with local health facilities and regional health bureaus for sustainability and referral pathways.',
+  },
+];
+
+const HERO_IMAGE = '/images/Dawn at the Sub-Saharan Outpost Setting Up the ENT Camp.png';
+const ABOUT_IMAGE = '/images/hero_about_new.png';
+const CTA_IMAGE = '/images/cta-left.jpg';
+
+function formatStat(value: number): string {
+  if (value <= 0) return '0';
+  return `${value.toLocaleString()}+`;
+}
+
+function parseStatNumber(value: string | number | undefined): number {
+  if (typeof value === 'number') return Number.isFinite(value) ? value : 0;
+  if (!value) return 0;
+  const cleaned = String(value).replace(/[^0-9.]/g, '');
+  const parsed = Number.parseInt(cleaned, 10);
+  return Number.isFinite(parsed) ? parsed : 0;
+}
+
+type ImpactCategory = 'patients' | 'consultations' | 'communities';
+
+function categorizeImpactLabel(label: string): ImpactCategory | null {
+  const normalized = label.toLowerCase();
+  if (/patient|screened|screening/.test(normalized)) return 'patients';
+  if (/consultation|consult/.test(normalized)) return 'consultations';
+  if (/communit|town|region|reached|served|location/.test(normalized)) return 'communities';
+  return null;
+}
+
+function isStoryArticle(article: Article): boolean {
+  return Boolean(article.storyTypeSlug || article.storyTypeId || article.isPatientStory);
+}
+
+function extractImpactFromArticle(article: Article): { patients: number; consultations: number } {
+  let patients = 0;
+  let consultations = 0;
+
+  for (const block of article.contentBlocks) {
+    if (block.type !== 'statisticBlock') continue;
+
+    const stats = (block.data.stats as Array<{ value?: string; label?: string }> | undefined) || [];
+    for (const stat of stats) {
+      const category = categorizeImpactLabel(String(stat.label || ''));
+      const amount = parseStatNumber(stat.value);
+      if (category === 'patients') patients += amount;
+      if (category === 'consultations') consultations += amount;
+    }
+  }
+
+  return { patients, consultations };
+}
+
+function addCommunityKey(keys: Set<string>, value?: string) {
+  const normalized = value?.trim().toLowerCase();
+  if (normalized) keys.add(normalized);
+}
+
+export function buildImpactStatsFromContent(works: Work[], articles: Article[]): ImpactStat[] {
+  const publishedWorks = works.filter((work) => work.published);
+  const publishedStories = articles.filter((article) => article.published && isStoryArticle(article));
+
+  if (publishedWorks.length === 0 && publishedStories.length === 0) return [];
+
+  let patientsScreened = publishedWorks.reduce((sum, work) => sum + (work.patientsScreened || 0), 0);
+  let consultations = publishedWorks.reduce((sum, work) => sum + (work.consultationsCompleted || 0), 0);
+
+  const communityKeys = new Set<string>();
+  for (const work of publishedWorks) {
+    addCommunityKey(communityKeys, work.town);
+    addCommunityKey(communityKeys, work.region);
+    if (work.locationId) communityKeys.add(`loc:${work.locationId}`);
+  }
+
+  for (const story of publishedStories) {
+    const extracted = extractImpactFromArticle(story);
+    patientsScreened += extracted.patients;
+    consultations += extracted.consultations;
+    addCommunityKey(communityKeys, story.region);
+    if (story.locationId) communityKeys.add(`loc:${story.locationId}`);
+  }
+
+  const communities = communityKeys.size;
+  const stats: ImpactStat[] = [];
+
+  if (patientsScreened > 0) {
+    stats.push({
+      id: 'computed-patients',
+      number: formatStat(patientsScreened),
+      label: 'Patients Screened',
+      description: 'Across mobile clinics and screening missions.',
+      image: '/images/impact-1.jpg',
+    });
+  }
+
+  if (communities > 0) {
+    stats.push({
+      id: 'computed-communities',
+      number: formatStat(communities),
+      label: 'Communities Reached',
+      description: 'Towns and regions served across Africa.',
+      image: '/images/impact-2.jpg',
+    });
+  }
+
+  if (consultations > 0) {
+    stats.push({
+      id: 'computed-consultations',
+      number: formatStat(consultations),
+      label: 'Consultations Completed',
+      description: 'Specialist ENT consultations delivered.',
+      image: '/images/impact-3.jpg',
+    });
+  }
+
+  return stats.slice(0, 3);
+}
+
+/** @deprecated Use buildImpactStatsFromContent */
+export function buildImpactStatsFromWorks(works: Work[]): ImpactStat[] {
+  return buildImpactStatsFromContent(works, []);
+}
+
+export function resolveHomepage(
+  homepage: HomepageConfig,
+  siteSettings: SiteSettings,
+  works: Work[],
+  articles: Article[] = []
+): HomepageConfig {
+  const computedStats = buildImpactStatsFromContent(works, articles);
+  const impactStats = computedStats.length > 0 ? computedStats : DEFAULT_IMPACT_STATS;
+
+  const aboutBody =
+    homepage.aboutBody ||
+    siteSettings.aboutHistory ||
+    siteSettings.mission ||
+    'Lehulum Pan-African Health Support brings ear, nose, and throat specialist care to African communities where the nearest ENT doctor may be hours — or days — away.';
+
+  return {
+    ...homepage,
+    heroHeadline: homepage.heroHeadline || siteSettings.tagline || 'Access to Excellence',
+    heroSubtitle:
+      homepage.heroSubtitle ||
+      siteSettings.mission ||
+      'Your support powers life-changing outreach, screening, consultations, and specialist care in underserved communities.',
+    heroImage: homepage.heroImage || HERO_IMAGE,
+    heroCaption: homepage.heroCaption || siteSettings.motto || 'African for African',
+    primaryCtaLabel: homepage.primaryCtaLabel || 'Support Our Mission',
+    primaryCtaLink: homepage.primaryCtaLink || '/donate',
+    secondaryCtaLabel: homepage.secondaryCtaLabel || 'Learn About Our Work',
+    secondaryCtaLink: homepage.secondaryCtaLink || '/our-work',
+    aboutHeading: homepage.aboutHeading || 'Specialized Care Where Access Is Limited',
+    aboutBody,
+    aboutImage: homepage.aboutImage || ABOUT_IMAGE,
+    impactStats,
+    donationCtaHeadline:
+      homepage.donationCtaHeadline ||
+      [siteSettings.motto, siteSettings.tagline].filter(Boolean).join(' ') ||
+      'African for African Access to Excellence',
+    donationCtaBody:
+      homepage.donationCtaBody ||
+      'Every donation funds real ENT care — consultations, medicine, hearing tests, and outreach days in communities that need it most.',
+    donationCtaImage: homepage.donationCtaImage || CTA_IMAGE,
+    faqItems: homepage.faqItems.length > 0 ? homepage.faqItems : DEFAULT_FAQ_ITEMS,
+    partners: homepage.partners,
+  };
+}

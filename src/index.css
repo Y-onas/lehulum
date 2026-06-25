@@ -1,0 +1,293 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --background: 0 0% 100%;
+    --foreground: 0 0% 2%;
+    --card: 0 0% 100%;
+    --card-foreground: 0 0% 2%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 0 0% 2%;
+    --primary: 0 0% 2%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 60 7% 95%;
+    --secondary-foreground: 0 0% 2%;
+    --muted: 60 7% 95%;
+    --muted-foreground: 0 0% 20%;
+    --accent: 47 100% 48%;
+    --accent-foreground: 0 0% 2%;
+    --destructive: 0 84.2% 60.2%;
+    --destructive-foreground: 0 0% 98%;
+    --border: 60 5% 90%;
+    --input: 60 5% 90%;
+    --ring: 47 100% 48%;
+    --radius: 0.625rem;
+
+    /* Lehulum brand palette */
+    --brand-black: #050505;
+    --brand-white: #ffffff;
+    --brand-yellow: #f5c400;
+    --brand-soft: #f4f4f2;
+    --brand-text: #333333;
+
+    /* Legacy aliases (map to new palette) */
+    --brand-green: var(--brand-yellow);
+    --brand-light: var(--brand-soft);
+    --brand-dark: var(--brand-black);
+    --brand-gray: var(--brand-text);
+  }
+
+  html {
+    scroll-behavior: smooth;
+  }
+
+  body {
+    font-family: 'Inter', system-ui, sans-serif;
+    background-color: var(--brand-white);
+    color: var(--brand-black);
+    overflow-x: hidden;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  #root {
+    overflow-x: hidden;
+    width: 100%;
+  }
+}
+
+@layer components {
+  .section-container {
+    max-width: 1280px;
+    margin: 0 auto;
+    padding-left: 24px;
+    padding-right: 24px;
+  }
+
+  .btn-primary {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 14px 28px;
+    background-color: var(--brand-yellow);
+    color: var(--brand-black);
+    font-weight: 600;
+    border-radius: 9999px;
+    transition: transform 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease;
+    cursor: pointer;
+    border: none;
+  }
+
+  .btn-primary:hover {
+    transform: scale(1.02);
+    box-shadow: 0 4px 14px rgb(245 196 0 / 35%);
+  }
+
+  .btn-primary:hover .arrow-icon {
+    transform: translateX(4px);
+  }
+
+  .btn-outline {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 14px 28px;
+    background-color: transparent;
+    color: inherit;
+    font-weight: 600;
+    border-radius: 9999px;
+    border: 1.5px solid currentColor;
+    transition: transform 0.2s ease, background-color 0.2s ease;
+    cursor: pointer;
+  }
+
+  .btn-outline:hover {
+    transform: scale(1.02);
+  }
+
+  .btn-outline:hover .arrow-icon {
+    transform: translateX(4px);
+  }
+
+  .btn-white {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 14px 28px;
+    background-color: var(--brand-white);
+    color: var(--brand-black);
+    font-weight: 600;
+    border-radius: 9999px;
+    transition: transform 0.2s ease;
+    cursor: pointer;
+    border: none;
+    width: 100%;
+  }
+
+  .btn-white:hover {
+    transform: scale(1.02);
+  }
+
+  .btn-white:hover .arrow-icon {
+    transform: translateX(4px);
+  }
+
+  .arrow-icon {
+    transition: transform 0.2s ease;
+  }
+
+  .dot-indicator {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background-color: var(--brand-yellow);
+    display: inline-block;
+    margin-right: 8px;
+  }
+
+  .section-label {
+    display: flex;
+    align-items: center;
+    font-size: 0.875rem;
+    font-weight: 500;
+    margin-bottom: 16px;
+    color: var(--brand-text);
+  }
+
+  /* Cinematic Text Effect */
+  .cinematic-text-wrapper {
+    --text-width: 7ch;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    font-family: 'Inter', sans-serif;
+    font-weight: 700;
+    font-size: clamp(1.5rem, 4vw, 3rem);
+    color: white;
+  }
+
+  .cinematic-text-line {
+    display: flex;
+    justify-content: center;
+  }
+
+  .cinematic-text-line:last-child {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    clip-path: inset(100% 0 0 0);
+  }
+
+  .cinematic-text-line:last-child .cinematic-text {
+    transform: rotateX(180deg) translateY(-0.2em);
+    background: linear-gradient(0deg, rgba(255,255,255,0.8), rgba(255,255,255,0) 60%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+
+  .cinematic-text {
+    width: var(--text-width);
+    display: flex;
+    justify-content: space-between;
+    opacity: 0;
+  }
+
+  .cinematic-text span.char {
+    display: inline-block;
+    will-change: transform, opacity;
+    backface-visibility: hidden;
+  }
+
+  /* Card styles */
+  .card-rounded {
+    border-radius: 24px;
+    overflow: hidden;
+  }
+
+  .image-card {
+    position: relative;
+    border-radius: 24px;
+    overflow: hidden;
+  }
+
+  .image-card::after {
+    content: '';
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    height: 60%;
+    background: linear-gradient(to top, rgba(0,0,0,0.7), transparent);
+    pointer-events: none;
+  }
+
+  .image-card-content {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    padding: 24px;
+    z-index: 1;
+  }
+}
+
+@layer utilities {
+  .text-display {
+    font-size: clamp(3rem, 6vw, 5.5rem);
+    font-weight: 700;
+    letter-spacing: -0.03em;
+    line-height: 1.1;
+  }
+
+  .text-h2 {
+    font-size: clamp(2rem, 4vw, 3.5rem);
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    line-height: 1.15;
+  }
+
+  .text-h3 {
+    font-size: 1.5rem;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    line-height: 1.3;
+  }
+
+  .text-body {
+    font-size: 1.125rem;
+    font-weight: 400;
+    line-height: 1.6;
+    color: var(--brand-text);
+  }
+
+  .text-caption {
+    font-size: 0.875rem;
+    font-weight: 500;
+    letter-spacing: 0.02em;
+    color: var(--brand-text);
+  }
+
+  .article-body {
+    max-width: 720px;
+    font-size: 1.125rem;
+    line-height: 1.75;
+    font-family: 'Merriweather', Georgia, serif;
+    color: var(--brand-text);
+  }
+
+  .article-caption {
+    font-size: 0.875rem;
+    color: var(--brand-text);
+    font-style: italic;
+  }
+
+  .pull-quote {
+    font-family: 'Inter', system-ui, sans-serif;
+  }
+}
