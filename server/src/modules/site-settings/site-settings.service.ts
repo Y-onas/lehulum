@@ -1,0 +1,103 @@
+import { query, queryOne } from '../../config/database.js';
+
+const DEFAULT_ABOUT = {
+  tagline: 'Access to Excellence',
+  motto: 'African for African',
+  mission:
+    'To bring specialist ENT care to underserved communities across Africa — with dignity, transparency, and medical excellence.',
+  vision:
+    'An Africa where no person suffers from untreated ear, nose, or throat conditions because of distance, cost, or lack of specialists.',
+  aboutHistory:
+    'Lehulum Pan-African Health Support was founded by African health professionals who saw how ENT conditions — especially hearing loss — go untreated in rural and peri-urban communities. What began as occasional screening trips has grown into mobile clinics, surgical camps, and training programs across multiple regions.',
+  values: [
+    'Patient dignity',
+    'Medical integrity',
+    'Community partnership',
+    'Transparency',
+    'Sustainable access',
+  ],
+};
+
+export async function getSiteSettings() {
+  let settings = await queryOne('SELECT * FROM site_settings WHERE id = $1', ['global']);
+
+  if (!settings) {
+    await query(
+      `INSERT INTO site_settings
+       (id, organization_name, primary_color, tagline, motto, mission_statement, vision, about_history, values)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+      [
+        'global',
+        'Lehulum Pan-African Health Support',
+        '#F5C400',
+        DEFAULT_ABOUT.tagline,
+        DEFAULT_ABOUT.motto,
+        DEFAULT_ABOUT.mission,
+        DEFAULT_ABOUT.vision,
+        DEFAULT_ABOUT.aboutHistory,
+        DEFAULT_ABOUT.values,
+      ]
+    );
+
+    settings = await queryOne('SELECT * FROM site_settings WHERE id = $1', ['global']);
+  }
+
+  return settings;
+}
+
+export async function updateSiteSettings(data: any, updatedBy: string) {
+  await getSiteSettings();
+
+  const fields: string[] = [];
+  const params: any[] = [];
+  let paramIndex = 1;
+
+  const allowedFields = [
+    'organization_name',
+    'logo_media_id',
+    'primary_color',
+    'email',
+    'phone',
+    'address',
+    'social_links',
+    'youtube_channel',
+    'footer_text',
+    'seo_defaults',
+    'tagline',
+    'motto',
+    'mission_statement',
+    'vision',
+    'about_history',
+    'values',
+  ];
+
+  for (const field of allowedFields) {
+    const camelField = field.replace(/_([a-z])/g, (_, letter) => letter.toUpperCase());
+    if (data[camelField] !== undefined) {
+      if (['social_links', 'seo_defaults'].includes(field) && data[camelField]) {
+        fields.push(`${field} = $${paramIndex}`);
+        params.push(JSON.stringify(data[camelField]));
+      } else {
+        fields.push(`${field} = $${paramIndex}`);
+        params.push(data[camelField]);
+      }
+      paramIndex++;
+    }
+  }
+
+  if (fields.length > 0) {
+    fields.push(`updated_by = $${paramIndex}`);
+    params.push(updatedBy);
+    paramIndex++;
+
+    fields.push(`updated_at = CURRENT_TIMESTAMP`);
+    params.push('global');
+
+    await query(
+      `UPDATE site_settings SET ${fields.join(', ')} WHERE id = $${paramIndex}`,
+      params
+    );
+  }
+
+  return await getSiteSettings();
+}

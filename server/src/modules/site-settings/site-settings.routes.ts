@@ -1,0 +1,71 @@
+import { Router } from 'express';
+import { z } from 'zod';
+import { requireAuth } from '../auth/auth.middleware.js';
+import { requirePermission } from '../rbac/rbac.middleware.js';
+import { validateBody } from '../../shared/middleware/validate.middleware.js';
+import * as settingsService from './site-settings.service.js';
+import { logAuditAction } from '../audit-logs/audit-logs.service.js';
+
+const router = Router();
+
+const updateSettingsSchema = z.object({
+  organizationName: z.string().max(255).optional(),
+  logoMediaId: z.string().nullable().optional(),
+  primaryColor: z.string().regex(/^#[0-9A-Fa-f]{6}$/).optional(),
+  email: z.string().email().optional(),
+  phone: z.string().max(50).optional(),
+  address: z.string().optional(),
+  socialLinks: z.record(z.string()).optional(),
+  youtubeChannel: z.string().max(255).optional(),
+  footerText: z.string().optional(),
+  seoDefaults: z.record(z.any()).optional(),
+  tagline: z.string().max(500).optional(),
+  motto: z.string().max(500).optional(),
+  missionStatement: z.string().optional(),
+  vision: z.string().optional(),
+  aboutHistory: z.string().optional(),
+  values: z.array(z.string().min(1)).optional(),
+});
+
+// Public endpoint
+router.get('/', async (req, res, next) => {
+  try {
+    const settings = await settingsService.getSiteSettings();
+    res.json({ success: true, data: settings });
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.use(requireAuth);
+
+// Update settings
+router.patch(
+  '/',
+  requirePermission('settings:update'),
+  validateBody(updateSettingsSchema),
+  async (req: any, res, next) => {
+    try {
+      const before = await settingsService.getSiteSettings();
+      const settings = await settingsService.updateSiteSettings(req.body, req.user.userId);
+
+      await logAuditAction({
+        actorId: req.user.userId,
+        actorEmail: req.user.email,
+        action: 'updated',
+        entityType: 'site_settings',
+        entityId: 'global',
+        beforeData: { organizationName: before.organization_name },
+        afterData: { organizationName: settings.organization_name },
+        ipAddress: req.ip,
+        userAgent: req.get('user-agent'),
+      });
+
+      res.json({ success: true, data: settings });
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
+export default router;
