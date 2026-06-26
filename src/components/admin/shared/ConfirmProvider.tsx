@@ -6,6 +6,8 @@ import {
 
   useContext,
 
+  useEffect,
+
   useMemo,
 
   useRef,
@@ -84,7 +86,7 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
 
   const activeRequestRef = useRef<ConfirmRequest | null>(null);
 
-  const clearContentTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const clearContentTimerRef = useRef<number | null>(null);
 
 
 
@@ -106,6 +108,14 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
 
     }, DIALOG_CLOSE_MS);
 
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (clearContentTimerRef.current) {
+        clearTimeout(clearContentTimerRef.current);
+      }
+    };
   }, []);
 
 
@@ -220,7 +230,9 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
 
         {visibleRequest && (
 
-          <AlertDialogContent>
+          <AlertDialogContent
+            {...(!visibleRequest.description ? { 'aria-describedby': undefined } : {})}
+          >
 
             <AlertDialogHeader>
 

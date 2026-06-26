@@ -167,8 +167,7 @@ export async function seedRolesAndPermissions() {
       await client.query('DELETE FROM role_permissions WHERE role_id = $1', [roleId]);
 
       if (perms.includes('*')) {
-        const allPerms = await client.query('SELECT id FROM permissions');
-        for (const perm of allPerms.rows) {
+        for (const perm of permissions) {
           await client.query(
             'INSERT INTO role_permissions (role_id, permission_id) VALUES ($1, $2)',
             [roleId, perm.id]
