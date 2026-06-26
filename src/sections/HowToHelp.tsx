@@ -112,6 +112,15 @@ export default function HowToHelp() {
   const sectionRef = useRef<HTMLElement>(null);
   const cinematicRefs = useRef<HTMLElement[]>([]);
   const [currentSlide, setCurrentSlide] = useState(0);
+  const [isDesktop, setIsDesktop] = useState(false);
+
+  useEffect(() => {
+    const mq = window.matchMedia('(min-width: 768px)');
+    const update = () => setIsDesktop(mq.matches);
+    update();
+    mq.addEventListener('change', update);
+    return () => mq.removeEventListener('change', update);
+  }, []);
 
   useEffect(() => {
     const ctx = gsap.context(() => {
@@ -125,21 +134,23 @@ export default function HowToHelp() {
         },
       });
 
-      cinematicRefs.current.forEach((el) => {
-        if (el) animateCinematicText(el);
-      });
+      if (window.matchMedia('(min-width: 768px)').matches) {
+        cinematicRefs.current.forEach((el) => {
+          if (el) animateCinematicText(el);
+        });
+      }
     }, sectionRef);
 
     return () => ctx.revert();
-  }, [helpCards]);
+  }, [helpCards, isDesktop]);
 
   const nextSlide = () => setCurrentSlide((prev) => (prev + 1) % helpCards.length);
   const prevSlide = () => setCurrentSlide((prev) => (prev - 1 + helpCards.length) % helpCards.length);
 
   return (
-    <section ref={sectionRef} className="py-24 md:py-32 bg-[#F4F4F2] overflow-hidden">
+    <section ref={sectionRef} className="py-16 md:py-32 bg-[#F4F4F2] overflow-hidden scroll-mt-24">
       <div className="section-container">
-        <div className="how-header flex flex-col md:flex-row md:items-end md:justify-between gap-6 mb-12">
+        <div className="how-header flex flex-col md:flex-row md:items-end md:justify-between gap-4 md:gap-6 mb-8 md:mb-12">
           <div>
             <div className="section-label">
               <span className="dot-indicator"></span>
@@ -147,7 +158,7 @@ export default function HowToHelp() {
             </div>
             <h2 className="text-h2">Fund Real ENT Care</h2>
           </div>
-          <p className="text-body max-w-sm">
+          <p className="text-body max-w-sm text-sm md:text-base">
             Support consultations, medicine, transport, hearing tests, and full treatment journeys for patients in need.
           </p>
         </div>
@@ -155,13 +166,20 @@ export default function HowToHelp() {
 
       <div className="relative">
         <div
-          className="flex gap-6 px-6 md:px-12 transition-transform duration-500"
-          style={{ transform: `translateX(calc(-${currentSlide * 320}px + 0px))` }}
+          className={`flex gap-4 px-6 md:px-12 md:gap-6 ${
+            isDesktop
+              ? 'transition-transform duration-500'
+              : 'overflow-x-auto snap-x snap-mandatory [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden'
+          }`}
+          style={isDesktop ? { transform: `translateX(calc(-${currentSlide * 364}px))` } : undefined}
         >
           {helpCards.map((card, index) => {
             const Icon = card.icon;
             return (
-              <div key={index} className="min-w-[300px] md:min-w-[340px] h-[420px] rounded-3xl overflow-hidden relative flex-shrink-0">
+              <div
+                key={index}
+                className="flex-shrink-0 snap-center w-[calc(100vw-3rem)] max-w-[320px] md:w-[340px] md:max-w-none h-[380px] md:h-[420px] rounded-3xl overflow-hidden relative"
+              >
                 <div className="absolute inset-0 bg-[#050505]">
                   {card.image && (
                     <OptimizedImage src={card.image} alt={card.title} width={600} className="w-full h-full object-cover" />
@@ -173,15 +191,16 @@ export default function HowToHelp() {
                     }}
                   />
                 </div>
-                <div className="relative z-10 h-full flex flex-col justify-end p-6">
-                  <div className="w-12 h-12 rounded-xl bg-white/20 backdrop-blur-sm flex items-center justify-center mb-4">
-                    <Icon className="text-white" size={24} />
+                <div className="relative z-10 h-full flex flex-col justify-end p-5 md:p-6">
+                  <div className="w-11 h-11 md:w-12 md:h-12 rounded-xl bg-white/20 backdrop-blur-sm flex items-center justify-center mb-3 md:mb-4">
+                    <Icon className="text-white" size={22} />
                   </div>
+                  <h3 className="text-lg md:text-xl font-bold text-white mb-2 md:hidden leading-snug">{card.title}</h3>
                   <div
                     ref={(el) => {
                       if (el) cinematicRefs.current[index] = el;
                     }}
-                    className="cinematic-text-wrapper mb-2 !items-start"
+                    className="cinematic-text-wrapper mb-2 !items-start hidden md:block"
                     data-text={card.title}
                   >
                     <div className="cinematic-text-line">
@@ -191,14 +210,14 @@ export default function HowToHelp() {
                       <div className="cinematic-text">{card.title}</div>
                     </div>
                   </div>
-                  <p className="text-white/80 text-sm leading-relaxed">{card.description}</p>
+                  <p className="text-white/80 text-sm leading-relaxed line-clamp-3">{card.description}</p>
                 </div>
               </div>
             );
           })}
         </div>
 
-        <div className="flex items-center justify-center gap-4 mt-8">
+        <div className="hidden md:flex items-center justify-center gap-4 mt-8">
           <button
             onClick={prevSlide}
             className="w-10 h-10 rounded-full border border-black/20 flex items-center justify-center hover:bg-black hover:text-white transition-colors"

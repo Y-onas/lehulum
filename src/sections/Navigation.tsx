@@ -27,28 +27,36 @@ const desktopNav = [
   { label: 'Others', id: 'others', href: '/telehealth', isDropdown: true, children: othersLinks },
 ] as const;
 
-const secondaryLinks = [
-  { label: 'Request Outreach', href: '/contact' },
-  { label: 'Partner With Us', href: '/contact' },
-];
+const secondaryLinks: { label: string; href: string }[] = [];
 
 const languages = ['EN', 'AM', 'OR'];
 
-type MobileLink = {
-  label: string;
-  href: string;
-  submenuId?: 'locations' | 'others';
-};
+type MobileSubmenuId = 'about' | 'programs' | 'locations' | 'resources' | 'contact';
 
-const mobileMainLinks: MobileLink[] = [
-  { label: 'About', href: '/about' },
-  { label: 'Campaigns', href: '/campaigns' },
-  { label: 'Our Work', href: '/our-work' },
-  { label: 'Stories', href: '/stories' },
+const mobileMenuGroups: { id: MobileSubmenuId; label: string }[] = [
+  { id: 'about', label: 'About Us' },
+  { id: 'programs', label: 'What We Do' },
+  { id: 'locations', label: 'Where We Work' },
+  { id: 'resources', label: 'Resources' },
+  { id: 'contact', label: 'Contact' },
+];
+
+const aboutSubmenuLinks = [
+  { label: 'Our Story', href: '/about' },
   { label: 'Team', href: '/team' },
-  { label: 'Locations', href: '/locations', submenuId: 'locations' },
-  { label: 'Contact', href: '/contact' },
-  { label: 'Others', href: '/telehealth', submenuId: 'others' },
+  { label: 'Mission & Values', href: '/about' },
+];
+
+const programsSubmenuLinks = [
+  { label: 'Active Campaigns', href: '/campaigns' },
+  { label: 'Our Work', href: '/our-work' },
+];
+
+const contactSubmenuLinks = [
+  { label: 'Contact Us', href: '/contact' },
+  { label: 'Request Outreach', href: '/contact?type=outreach' },
+  { label: 'Partner With Us', href: '/contact?type=partnership' },
+  { label: 'Contact Team', href: '/contact' },
 ];
 
 export default function Navigation() {
@@ -59,12 +67,11 @@ export default function Navigation() {
   const [showSearch, setShowSearch] = useState(false);
   const [selectedLanguage, setSelectedLanguage] = useState('EN');
   const [showLanguageDropdown, setShowLanguageDropdown] = useState(false);
-  const [submenuOpen, setSubmenuOpen] = useState<'locations' | 'others' | null>(null);
+  const [submenuOpen, setSubmenuOpen] = useState<MobileSubmenuId | null>(null);
   const [othersDropdownOpen, setOthersDropdownOpen] = useState(false);
   const othersDropdownRef = useRef<HTMLDivElement>(null);
   const location = useLocation();
   const navigate = useNavigate();
-  const isHomePage = location.pathname === '/';
 
   const closeMobileMenu = () => {
     setMobileMenuOpen(false);
@@ -84,15 +91,16 @@ export default function Navigation() {
   );
 
   const submenuLinks = useMemo(() => {
+    if (submenuOpen === 'about') return aboutSubmenuLinks;
+    if (submenuOpen === 'programs') return programsSubmenuLinks;
     if (submenuOpen === 'locations') return locationSubmenuLinks;
-    if (submenuOpen === 'others') return othersLinks;
+    if (submenuOpen === 'resources') return othersLinks;
+    if (submenuOpen === 'contact') return contactSubmenuLinks;
     return [];
   }, [locationSubmenuLinks, submenuOpen]);
 
   const submenuTitle = useMemo(() => {
-    if (submenuOpen === 'locations') return 'Locations';
-    if (submenuOpen === 'others') return 'Others';
-    return '';
+    return mobileMenuGroups.find((group) => group.id === submenuOpen)?.label ?? '';
   }, [submenuOpen]);
 
   useEffect(() => {
@@ -131,21 +139,6 @@ export default function Navigation() {
       document.body.style.overflow = '';
     };
   }, [mobileMenuOpen, showSearch]);
-
-  const scrollTo = (id: string) => {
-    if (!isHomePage) {
-      navigate('/');
-      setTimeout(() => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' }), 150);
-      return;
-    }
-    document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' });
-  };
-
-  const handleDesktopNav = (item: (typeof desktopNav)[number]) => {
-    if (item.href === '/') {
-      scrollTo(item.id);
-    }
-  };
 
   const isOthersActive = othersLinks.some((link) => location.pathname === link.href);
 
@@ -208,14 +201,6 @@ export default function Navigation() {
                   </div>
                 )}
               </div>
-            ) : item.href === '/' ? (
-              <button
-                key={item.id}
-                onClick={() => handleDesktopNav(item)}
-                className="whitespace-nowrap shrink-0 text-white/90 text-sm font-medium px-2.5 lg:px-3 py-2 rounded-full hover:bg-white/10 transition-colors"
-              >
-                {item.label}
-              </button>
             ) : (
               <Link
                 key={item.id}
@@ -320,38 +305,36 @@ export default function Navigation() {
             {!submenuOpen ? (
               <>
                 <nav className="px-6 pt-8 pb-6">
-                  {mobileMainLinks.map((item) =>
-                    item.submenuId ? (
-                      <button
-                        key={item.label}
-                        type="button"
-                        onClick={() => setSubmenuOpen(item.submenuId!)}
-                        className="w-full flex items-center justify-between py-4 text-left group"
-                      >
-                        <span className="text-3xl font-bold tracking-tight text-white">{item.label}</span>
-                        <ChevronRight size={28} className="text-[#F5C400] group-hover:translate-x-1 transition-transform" />
-                      </button>
-                    ) : (
-                      <Link
-                        key={item.label}
-                        to={item.href}
-                        onClick={closeMobileMenu}
-                        className="flex items-center justify-between py-4 group"
-                      >
-                        <span className="text-3xl font-bold tracking-tight text-white">{item.label}</span>
-                      </Link>
-                    ),
-                  )}
+                  {mobileMenuGroups.map((group) => (
+                    <button
+                      key={group.id}
+                      type="button"
+                      onClick={() => setSubmenuOpen(group.id)}
+                      className="w-full flex items-center justify-between py-4 text-left group"
+                    >
+                      <span className="text-3xl font-bold tracking-tight text-white">{group.label}</span>
+                      <ChevronRight size={28} className="text-[#4ADE80] group-hover:translate-x-1 transition-transform shrink-0" />
+                    </button>
+                  ))}
+
+                  <Link
+                    to="/stories"
+                    onClick={closeMobileMenu}
+                    className="flex items-center justify-between py-4 group"
+                  >
+                    <span className="text-3xl font-bold tracking-tight text-white">Latest</span>
+                  </Link>
 
                   <Link
                     to="/donate"
                     onClick={closeMobileMenu}
                     className="flex items-center justify-between py-4 group"
                   >
-                    <span className="text-3xl font-bold tracking-tight text-[#F5C400]">Donate</span>
+                    <span className="text-3xl font-bold tracking-tight text-[#4ADE80]">Donate</span>
                   </Link>
                 </nav>
 
+                {secondaryLinks.length > 0 && (
                 <div className="px-6 py-6 border-t border-white/10">
                   {secondaryLinks.map((link) => (
                     <Link
@@ -364,8 +347,9 @@ export default function Navigation() {
                     </Link>
                   ))}
                 </div>
+                )}
 
-                <div className="px-6 py-8 flex items-center gap-5">
+                <div className="px-6 py-8 flex items-center gap-5 border-t border-white/10">
                   {Object.entries(settings.socialLinks).map(([name, href]) => (
                     <a key={name} href={href} className="text-white/40 hover:text-white transition-colors capitalize" aria-label={name}>
                       {name === 'youtube' && <Youtube size={22} />}

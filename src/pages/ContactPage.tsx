@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { Link } from 'react-router';
+import { useState, useEffect } from 'react';
+import { Link, useSearchParams } from 'react-router';
 import { Mail, MapPin, Phone } from 'lucide-react';
 import Navigation from '@/sections/Navigation';
 import Footer from '@/sections/Footer';
@@ -16,9 +16,11 @@ const TYPE_OPTIONS: { value: ContactType; label: string }[] = [
 
 export default function ContactPage() {
   const settings = useSiteSettings();
+  const [searchParams] = useSearchParams();
   const [sent, setSent] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
+  const initialType = (searchParams.get('type') as ContactType | null) ?? 'contact';
   const [form, setForm] = useState({
     name: '',
     email: '',
@@ -26,8 +28,15 @@ export default function ContactPage() {
     location: '',
     address: '',
     message: '',
-    type: 'contact' as ContactType,
+    type: (['contact', 'outreach', 'partnership'].includes(initialType) ? initialType : 'contact') as ContactType,
   });
+
+  useEffect(() => {
+    const type = searchParams.get('type') as ContactType | null;
+    if (type && ['contact', 'outreach', 'partnership'].includes(type)) {
+      setForm((prev) => ({ ...prev, type }));
+    }
+  }, [searchParams]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();

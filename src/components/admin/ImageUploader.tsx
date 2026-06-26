@@ -48,7 +48,7 @@ export default function ImageUploader({ value, onChange, label, currentImageUrl,
   }, [localPreviewUrl]);
 
   const getRawImageUrl = (item: any) => item?.secureUrl || item?.secure_url || item?.url || '';
-  const getDisplayImageUrl = (item: any, width = IMAGE_WIDTHS.content) =>
+  const getDisplayImageUrl = (item: any, width: number = IMAGE_WIDTHS.content) =>
     optimizeImageSrc(getRawImageUrl(item), { width });
   const getImageLabel = (item: any) => item.originalFilename || item.original_filename || item.cloudinary_public_id?.split('/').pop() || item.id;
   const getFolder = (item: any) => item.folder || item.cloudinary_public_id?.split('/').slice(0, -1).join('/') || 'uncategorized';

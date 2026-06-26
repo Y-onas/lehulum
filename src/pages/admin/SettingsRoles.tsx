@@ -28,7 +28,7 @@ export default function SettingsRoles() {
                 {Object.entries(rp.permissions).map(([category, actions]) => (
                   <tr key={category} className="border-b border-gray-50">
                     <td className="px-4 py-2.5 font-medium text-gray-700 capitalize">{category}</td>
-                    {Object.entries(actions).map(([action, value]) => (
+                    {Object.entries(actions as Record<string, boolean>).map(([action, value]) => (
                       <td key={action} className="text-center px-3 py-2.5">
                         {value ? (
                           <Check size={14} className="text-brand-yellow mx-auto" />
