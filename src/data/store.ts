@@ -15,9 +15,10 @@ import type {
 } from '@/types/content';
 import { emptyCMSData } from './emptyCMSData';
 import { mapSectionPost } from '@/lib/sectionPostMapper';
+import { mergeAboutPageConfig } from '@/lib/aboutPageDefaults';
 
 const STORAGE_KEY = 'lehulum_cms_data';
-const STORAGE_VERSION = '3.2'; // Dedicated Tele Health & Research posts
+const STORAGE_VERSION = '3.3'; // About page CMS config
 const VERSION_KEY = 'lehulum_cms_version';
 const API_BASE = import.meta.env.VITE_API_URL || '/api';
 
@@ -442,6 +443,7 @@ export class ContentStore {
 
       // Transform backend data to match frontend structure
       const defaults = emptyCMSData.siteSettings;
+      const aboutPage = mergeAboutPageConfig(settingsRes.data.about_page_config);
       this.data = {
         siteSettings: {
           orgName: settingsRes.data.organization_name || defaults.orgName,
@@ -461,6 +463,7 @@ export class ContentStore {
           youtubeChannel: settingsRes.data.youtube_channel || '',
           footerMarqueeWords: settingsRes.data.footer_marquee_words || [],
           footerLinks: settingsRes.data.footer_links || [],
+          aboutPage,
         },
         campaigns: campaigns.map((campaign: any) => ({
           ...mapCampaign(campaign),
@@ -516,7 +519,12 @@ export class ContentStore {
           ...l,
         })),
         donationPackages: mappedDonationPackages,
-        homepage: this.data.homepage, // Keep existing homepage config
+        homepage: {
+          ...this.data.homepage,
+          aboutHeading: aboutPage.storyHeading || this.data.homepage.aboutHeading,
+          aboutBody: aboutPage.aboutBody || this.data.homepage.aboutBody,
+          aboutImage: aboutPage.aboutImage || this.data.homepage.aboutImage,
+        },
         contactSubmissions: this.data.contactSubmissions, // Keep local submissions
       };
 

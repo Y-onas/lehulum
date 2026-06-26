@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { contentStore } from '@/data/store';
 import { resolveHomepage } from '@/lib/homepageDefaults';
+import { resolveAboutPage } from '@/lib/aboutPageDefaults';
 import { SECTIONS, getSectionVideos, type SectionKey } from '@/lib/sectionConfig';
 import type { CMSData, SectionPost } from '@/types/content';
 
@@ -42,6 +43,14 @@ export function useCMS() {
 export function useSiteSettings() {
   const { data } = useCMS();
   return data.siteSettings;
+}
+
+export function useAboutPage() {
+  const { data } = useCMS();
+  return useMemo(
+    () => resolveAboutPage(data.siteSettings, data.homepage),
+    [data.siteSettings, data.homepage]
+  );
 }
 
 export function useHomepage() {

@@ -1,33 +1,16 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router';
-import { PanelBottom, Settings, Globe, ShieldCheck, Save, Plus, Trash2 } from 'lucide-react';
+import { Save, Plus, Trash2 } from 'lucide-react';
 import PageHeader from '@/components/admin/shared/PageHeader';
+import SettingsTabs from '@/components/admin/shared/SettingsTabs';
 import { footerSettings } from '@/data/demoData';
 
 export default function SettingsFooter() {
-  const navigate = useNavigate();
   const [footer, setFooter] = useState(footerSettings);
 
   return (
     <div className="p-4 lg:p-6 max-w-4xl">
       <PageHeader title="Footer Settings" subtitle="Manage website footer content" />
-      <div className="flex gap-2 mb-6 overflow-x-auto pb-1">
-        {[
-          { label: 'Overview', path: '/admin/settings', icon: <Settings size={14} /> },
-          { label: 'SEO', path: '/admin/settings/seo', icon: <Globe size={14} /> },
-          { label: 'Roles', path: '/admin/settings/roles', icon: <ShieldCheck size={14} /> },
-          { label: 'Footer', path: '/admin/settings/footer', icon: <PanelBottom size={14} />, active: true },
-        ].map((tab) => (
-          <button
-            key={tab.path}
-            onClick={() => navigate(tab.path)}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-[12px] font-medium transition-colors whitespace-nowrap ${tab.active ? 'bg-[#1a1a1a] text-white' : 'bg-white text-gray-600 hover:bg-gray-100 border border-gray-200'}`}
-          >
-            {tab.icon}
-            {tab.label}
-          </button>
-        ))}
-      </div>
+      <SettingsTabs activePath="/admin/settings/footer" />
       <div className="bg-white rounded-lg border border-gray-100 p-5 space-y-5">
         <div>
           <label className="block text-[12px] font-medium text-gray-700 mb-1.5">Footer Text</label>

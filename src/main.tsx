@@ -64,6 +64,7 @@ import Settings from './pages/admin/Settings.tsx';
 import SettingsSEO from './pages/admin/SettingsSEO.tsx';
 import SettingsRoles from './pages/admin/SettingsRoles.tsx';
 import SettingsFooter from './pages/admin/SettingsFooter.tsx';
+import AboutPageEditor from './pages/admin/AboutPageEditor.tsx';
 import AuditLog from './pages/admin/AuditLog.tsx';
 import Campaigns from './pages/admin/Campaigns.tsx';
 import CampaignEditor from './pages/admin/CampaignEditor.tsx';
@@ -151,6 +152,7 @@ createRoot(document.getElementById('root')!).render(
               <Route path="works/:id/edit" element={<WorkEditor />} />
               <Route path="reports" element={<Reports />} />
               <Route path="pages" element={<StaticPages />} />
+              <Route path="pages/about" element={<AboutPageEditor />} />
               <Route path="campaigns" element={<Campaigns />} />
               <Route path="campaigns/new" element={<CampaignEditor />} />
               <Route path="campaigns/:id/edit" element={<CampaignEditor />} />
