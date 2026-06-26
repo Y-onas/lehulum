@@ -7,6 +7,7 @@ import LoadingSpinner from '@/components/admin/shared/LoadingSpinner';
 import ErrorMessage from '@/components/admin/shared/ErrorMessage';
 import EmptyState from '@/components/admin/shared/EmptyState';
 import { useAdminAPI } from '@/lib/api-client';
+import { useConfirm } from '@/components/admin/shared/ConfirmProvider';
 
 interface MediaAsset {
   id: string;
@@ -45,6 +46,7 @@ function formatSize(bytes?: number) {
 
 export default function MediaLibrary() {
   const api = useAdminAPI();
+  const confirm = useConfirm();
   const { getToken } = useAuth();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
@@ -117,7 +119,13 @@ export default function MediaLibrary() {
 
   const handleDeleteSelected = async () => {
     if (selectedItems.size === 0) return;
-    if (!confirm(`Delete ${selectedItems.size} selected media item(s)?`)) return;
+    const ok = await confirm({
+      title: 'Delete selected media?',
+      description: `This will permanently delete ${selectedItems.size} selected item(s). This action cannot be undone.`,
+      confirmLabel: 'Delete',
+      variant: 'destructive',
+    });
+    if (!ok) return;
 
     try {
       await Promise.all(Array.from(selectedItems).map((id) => api.delete(`/media/${id}`)));

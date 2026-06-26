@@ -3,6 +3,7 @@ import { Plus, Ban, Edit2, Trash2, CheckCircle2, Users } from 'lucide-react';
 import { toast } from 'sonner';
 import PageHeader from '@/components/admin/shared/PageHeader';
 import { useAdminAPI } from '@/lib/api-client';
+import { useConfirm } from '@/components/admin/shared/ConfirmProvider';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -61,6 +62,7 @@ const statusBadgeColors: Record<AdminStatus, string> = {
 
 export default function AdminUsers() {
   const api = useAdminAPI();
+  const confirm = useConfirm();
   const [users, setUsers] = useState<AdminUserRow[]>([]);
   const [roles, setRoles] = useState<RoleOption[]>([]);
   const [loading, setLoading] = useState(true);
@@ -198,8 +200,19 @@ export default function AdminUsers() {
   };
 
   const handleToggleSuspend = async (user: AdminUserRow) => {
+    const isSuspended = user.status === 'suspended';
+    const ok = await confirm({
+      title: isSuspended ? 'Reactivate admin?' : 'Suspend admin?',
+      description: isSuspended
+        ? `${user.name} will be able to sign in and access the dashboard again.`
+        : `${user.name} will lose dashboard access until reactivated.`,
+      confirmLabel: isSuspended ? 'Reactivate' : 'Suspend',
+      variant: isSuspended ? 'default' : 'destructive',
+    });
+    if (!ok) return;
+
     try {
-      if (user.status === 'suspended') {
+      if (isSuspended) {
         await api.put<any>(`/admin/${user.id}`, { status: 'active' });
         toast.success('Admin reactivated');
       } else {

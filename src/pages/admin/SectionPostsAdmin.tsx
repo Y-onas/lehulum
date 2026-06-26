@@ -5,6 +5,7 @@ import PageHeader from '@/components/admin/shared/PageHeader';
 import SearchFilter from '@/components/admin/shared/SearchFilter';
 import StatusBadge from '@/components/admin/shared/StatusBadge';
 import { useAdminAPI } from '@/lib/api-client';
+import { useConfirm } from '@/components/admin/shared/ConfirmProvider';
 import { SECTIONS } from '@/lib/sectionConfig';
 import type { SectionKey } from '@/lib/sectionConfig';
 import { toast } from 'sonner';
@@ -35,6 +36,7 @@ export default function SectionPostsAdmin({ section }: { section: SectionKey }) 
   const config = SECTIONS[section];
   const navigate = useNavigate();
   const api = useAdminAPI();
+  const confirm = useConfirm();
   const [posts, setPosts] = useState<SectionPostRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
@@ -73,7 +75,13 @@ export default function SectionPostsAdmin({ section }: { section: SectionKey }) 
 
   const handleDelete = async (id: string, e: React.MouseEvent) => {
     e.stopPropagation();
-    if (!confirm(`Delete this ${config.label} post?`)) return;
+    const ok = await confirm({
+      title: `Delete ${config.label} post?`,
+      description: 'This will permanently remove the post. This action cannot be undone.',
+      confirmLabel: 'Delete',
+      variant: 'destructive',
+    });
+    if (!ok) return;
 
     try {
       await api.delete(`${config.apiPath}/${id}`);

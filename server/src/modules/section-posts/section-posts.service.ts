@@ -1,0 +1,335 @@
+import { query, queryOne, transaction } from '../../config/database.js';
+import { ApiError } from '../../shared/middleware/error.middleware.js';
+import { slugify, generateUniqueSlug } from '../../shared/utils/slugify.js';
+
+export type SectionPostTable = 'tele_health_posts' | 'research_posts';
+
+const TABLE_META: Record<
+  SectionPostTable,
+  { idPrefix: string; entityType: string }
+> = {
+  tele_health_posts: {
+    idPrefix: 'th',
+    entityType: 'tele_health',
+  },
+  research_posts: {
+    idPrefix: 'rs',
+    entityType: 'research',
+  },
+};
+
+function mapRow(table: SectionPostTable, row: any) {
+  const base = {
+    id: row.id,
+    title: row.title,
+    slug: row.slug,
+    excerpt: row.excerpt,
+    summary: row.summary,
+    heroImageId: row.hero_image_id,
+    cardImageId: row.card_image_id,
+    heroImageUrl: row.hero_image_url,
+    cardImageUrl: row.card_image_url,
+    authorName: row.author_name,
+    authorRole: row.author_role,
+    locationId: row.location_id,
+    locationName: row.location_name,
+    publishedDate: row.published_date,
+    readTimeMinutes: row.read_time_minutes,
+    status: row.status,
+    isFeatured: row.is_featured,
+    seoTitle: row.seo_title,
+    seoDescription: row.seo_description,
+    contentBlocks: row.content_blocks || [],
+    createdBy: row.created_by,
+    updatedBy: row.updated_by,
+    deletedAt: row.deleted_at,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+
+  if (table === 'tele_health_posts') {
+    return {
+      ...base,
+      accessInfo: row.access_info,
+      contactEmail: row.contact_email,
+    };
+  }
+
+  return {
+    ...base,
+    methodology: row.methodology,
+    findingsSummary: row.findings_summary,
+    publicationUrl: row.publication_url,
+  };
+}
+
+function buildSelectSql(table: SectionPostTable) {
+  return `
+    SELECT p.*,
+           l.name as location_name,
+           mh.secure_url as hero_image_url,
+           mc.secure_url as card_image_url
+    FROM ${table} p
+    LEFT JOIN locations l ON l.id = p.location_id
+    LEFT JOIN media_assets mh ON mh.id = p.hero_image_id
+    LEFT JOIN media_assets mc ON mc.id = p.card_image_id
+  `;
+}
+
+export function createSectionPostsService(table: SectionPostTable) {
+  const meta = TABLE_META[table];
+
+  async function listPosts(filters: {
+    status?: string;
+    search?: string;
+    isFeatured?: boolean;
+    limit?: number;
+    offset?: number;
+    includeDeleted?: boolean;
+  }) {
+    const conditions: string[] = [];
+    const values: any[] = [];
+    let paramIndex = 1;
+
+    if (!filters.includeDeleted) {
+      conditions.push('p.deleted_at IS NULL');
+    }
+
+    if (filters.status && filters.status !== 'all') {
+      conditions.push(`p.status = $${paramIndex++}`);
+      values.push(filters.status);
+    }
+
+    if (filters.isFeatured !== undefined) {
+      conditions.push(`p.is_featured = $${paramIndex++}`);
+      values.push(filters.isFeatured);
+    }
+
+    if (filters.search) {
+      conditions.push(`(
+        p.title ILIKE $${paramIndex} OR
+        p.excerpt ILIKE $${paramIndex} OR
+        p.summary ILIKE $${paramIndex}
+      )`);
+      values.push(`%${filters.search}%`);
+      paramIndex++;
+    }
+
+    const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
+
+    const countResult = await query<{ total: string }>(
+      `SELECT COUNT(*)::text as total FROM ${table} p ${whereClause}`,
+      values
+    );
+    const total = parseInt(countResult[0]?.total || '0', 10);
+
+    const limit = filters.limit ?? 20;
+    const offset = filters.offset ?? 0;
+
+    const rows = await query(
+      `${buildSelectSql(table)}
+       ${whereClause}
+       ORDER BY p.published_date DESC NULLS LAST, p.created_at DESC
+       LIMIT $${paramIndex} OFFSET $${paramIndex + 1}`,
+      [...values, limit, offset]
+    );
+
+    return {
+      items: rows.map((row) => mapRow(table, row)),
+      total,
+      page: Math.floor(offset / limit) + 1,
+      limit,
+      totalPages: Math.ceil(total / limit) || 1,
+    };
+  }
+
+  async function getPostByIdOrSlug(idOrSlug: string, includeDeleted = false) {
+    const row = await queryOne(
+      `${buildSelectSql(table)}
+       WHERE (p.id = $1 OR p.slug = $1)
+       ${includeDeleted ? '' : 'AND p.deleted_at IS NULL'}
+       LIMIT 1`,
+      [idOrSlug]
+    );
+
+    if (!row) {
+      throw new ApiError(404, 'Post not found');
+    }
+
+    return mapRow(table, row);
+  }
+
+  async function createPost(data: any, userId: string) {
+    const id = `${meta.idPrefix}-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
+    const baseSlug = slugify(data.title);
+    const existingSlugs = await query<{ slug: string }>(
+      `SELECT slug FROM ${table} WHERE slug LIKE $1`,
+      [`${baseSlug}%`]
+    );
+    const slug = data.slug || generateUniqueSlug(baseSlug, existingSlugs.map((s) => s.slug));
+
+    await transaction(async (client) => {
+      if (table === 'tele_health_posts') {
+        await client.query(
+          `INSERT INTO ${table}
+            (id, title, slug, excerpt, summary, access_info, contact_email,
+             hero_image_id, card_image_id, author_name, author_role, location_id,
+             published_date, read_time_minutes, status, is_featured, seo_title, seo_description,
+             content_blocks, created_by, updated_by)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$20)`,
+          [
+            id,
+            data.title,
+            slug,
+            data.excerpt || null,
+            data.summary || null,
+            data.accessInfo || null,
+            data.contactEmail || null,
+            data.heroImageId || null,
+            data.cardImageId || null,
+            data.authorName || null,
+            data.authorRole || null,
+            data.locationId || null,
+            data.publishedDate || null,
+            data.readTimeMinutes || null,
+            data.status || 'draft',
+            data.isFeatured || false,
+            data.seoTitle || null,
+            data.seoDescription || null,
+            JSON.stringify(data.contentBlocks || []),
+            userId,
+          ]
+        );
+      } else {
+        await client.query(
+          `INSERT INTO ${table}
+            (id, title, slug, excerpt, summary, methodology, findings_summary, publication_url,
+             hero_image_id, card_image_id, author_name, author_role, location_id,
+             published_date, read_time_minutes, status, is_featured, seo_title, seo_description,
+             content_blocks, created_by, updated_by)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$21)`,
+          [
+            id,
+            data.title,
+            slug,
+            data.excerpt || null,
+            data.summary || null,
+            data.methodology || null,
+            data.findingsSummary || null,
+            data.publicationUrl || null,
+            data.heroImageId || null,
+            data.cardImageId || null,
+            data.authorName || null,
+            data.authorRole || null,
+            data.locationId || null,
+            data.publishedDate || null,
+            data.readTimeMinutes || null,
+            data.status || 'draft',
+            data.isFeatured || false,
+            data.seoTitle || null,
+            data.seoDescription || null,
+            JSON.stringify(data.contentBlocks || []),
+            userId,
+          ]
+        );
+      }
+    });
+
+    return getPostByIdOrSlug(id);
+  }
+
+  async function updatePost(id: string, data: any, userId: string) {
+    const existing = await queryOne(`SELECT id FROM ${table} WHERE id = $1 AND deleted_at IS NULL`, [id]);
+    if (!existing) {
+      throw new ApiError(404, 'Post not found');
+    }
+
+    const commonFields: Record<string, string> = {
+      title: 'title',
+      slug: 'slug',
+      excerpt: 'excerpt',
+      summary: 'summary',
+      heroImageId: 'hero_image_id',
+      cardImageId: 'card_image_id',
+      authorName: 'author_name',
+      authorRole: 'author_role',
+      locationId: 'location_id',
+      publishedDate: 'published_date',
+      readTimeMinutes: 'read_time_minutes',
+      status: 'status',
+      isFeatured: 'is_featured',
+      seoTitle: 'seo_title',
+      seoDescription: 'seo_description',
+    };
+
+    const teleHealthFields: Record<string, string> = {
+      accessInfo: 'access_info',
+      contactEmail: 'contact_email',
+    };
+
+    const researchFields: Record<string, string> = {
+      methodology: 'methodology',
+      findingsSummary: 'findings_summary',
+      publicationUrl: 'publication_url',
+    };
+
+    const fieldMap = {
+      ...commonFields,
+      ...(table === 'tele_health_posts' ? teleHealthFields : researchFields),
+    };
+
+    const updates: string[] = [];
+    const values: any[] = [];
+    let paramIndex = 1;
+
+    for (const [camel, snake] of Object.entries(fieldMap)) {
+      if (data[camel] !== undefined) {
+        updates.push(`${snake} = $${paramIndex++}`);
+        values.push(data[camel]);
+      }
+    }
+
+    if (data.contentBlocks !== undefined) {
+      updates.push(`content_blocks = $${paramIndex++}`);
+      values.push(JSON.stringify(data.contentBlocks));
+    }
+
+    if (updates.length > 0) {
+      updates.push(`updated_by = $${paramIndex++}`);
+      values.push(userId);
+      updates.push(`updated_at = CURRENT_TIMESTAMP`);
+      const whereId = paramIndex++;
+      values.push(id);
+
+      await query(
+        `UPDATE ${table} SET ${updates.join(', ')} WHERE id = $${whereId}`,
+        values
+      );
+    }
+
+    return getPostByIdOrSlug(id);
+  }
+
+  async function deletePost(id: string) {
+    const result = await query(
+      `UPDATE ${table} SET deleted_at = CURRENT_TIMESTAMP, status = 'archived' WHERE id = $1 AND deleted_at IS NULL RETURNING id`,
+      [id]
+    );
+    if (result.length === 0) {
+      throw new ApiError(404, 'Post not found');
+    }
+    return { success: true };
+  }
+
+  return {
+    listPosts,
+    getPostByIdOrSlug,
+    createPost,
+    updatePost,
+    deletePost,
+    entityType: meta.entityType,
+  };
+}
+
+export const teleHealthService = createSectionPostsService('tele_health_posts');
+export const researchService = createSectionPostsService('research_posts');

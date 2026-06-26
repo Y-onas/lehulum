@@ -5,6 +5,7 @@ import { toast } from 'sonner';
 import PageHeader from '@/components/admin/shared/PageHeader';
 import { Button } from '@/components/ui/button';
 import { useAdminAPI } from '@/lib/api-client';
+import { useConfirm } from '@/components/admin/shared/ConfirmProvider';
 
 interface WorkRow {
   id: string;
@@ -46,6 +47,7 @@ function formatDate(value?: string) {
 export default function Works() {
   const navigate = useNavigate();
   const api = useAdminAPI();
+  const confirm = useConfirm();
   const [works, setWorks] = useState<WorkRow[]>([]);
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState('all');
@@ -82,7 +84,13 @@ export default function Works() {
   }, [filter, search, works]);
 
   const handleDelete = async (work: WorkRow) => {
-    if (!window.confirm(`Delete "${work.title}"?`)) return;
+    const ok = await confirm({
+      title: 'Delete work?',
+      description: `This will permanently delete "${work.title}". This action cannot be undone.`,
+      confirmLabel: 'Delete',
+      variant: 'destructive',
+    });
+    if (!ok) return;
 
     try {
       setDeletingId(work.id);
