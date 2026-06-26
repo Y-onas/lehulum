@@ -1,4 +1,4 @@
-import { query, queryOne } from '../../config/database.js';
+import { query, queryOne, transaction } from '../../config/database.js';
 import { logger } from '../../config/logger.js';
 
 export async function seedRolesAndPermissions() {
@@ -161,28 +161,29 @@ export async function seedRolesAndPermissions() {
     viewer: ['telehealth:read', 'research:read', 'stories.read'],
   };
 
-  // Insert role-permission mappings
-  for (const [roleId, perms] of Object.entries(rolePermissions)) {
-    if (perms.includes('*')) {
-      // Super admin gets all permissions
-      const allPerms = await query<{ id: string }>('SELECT id FROM permissions');
-      for (const perm of allPerms) {
-        await query(
-          `INSERT INTO role_permissions (role_id, permission_id) VALUES ($1, $2)
-           ON CONFLICT DO NOTHING`,
-          [roleId, perm.id]
-        );
-      }
-    } else {
-      for (const permId of perms) {
-        await query(
-          `INSERT INTO role_permissions (role_id, permission_id) VALUES ($1, $2)
-           ON CONFLICT DO NOTHING`,
-          [roleId, permId]
-        );
+  // Sync role-permission mappings (replace stale grants on re-seed)
+  await transaction(async (client) => {
+    for (const [roleId, perms] of Object.entries(rolePermissions)) {
+      await client.query('DELETE FROM role_permissions WHERE role_id = $1', [roleId]);
+
+      if (perms.includes('*')) {
+        const allPerms = await client.query('SELECT id FROM permissions');
+        for (const perm of allPerms.rows) {
+          await client.query(
+            'INSERT INTO role_permissions (role_id, permission_id) VALUES ($1, $2)',
+            [roleId, perm.id]
+          );
+        }
+      } else {
+        for (const permId of perms) {
+          await client.query(
+            'INSERT INTO role_permissions (role_id, permission_id) VALUES ($1, $2)',
+            [roleId, permId]
+          );
+        }
       }
     }
-  }
+  });
 
   logger.info('✓ Roles and permissions seeded');
 }

@@ -1,4 +1,5 @@
 import { seedTopicsAndLocations } from './src/db/seeds/seed-topics-locations.js';
+import { pool } from './src/config/database.js';
 
 console.log('🌱 Starting taxonomy seed...\n');
 
@@ -9,9 +10,12 @@ seedTopicsAndLocations()
     console.log('   1. Visit http://localhost:5173/admin/topics');
     console.log('   2. Visit http://localhost:5173/admin/locations');
     console.log('   3. Create stories using these topics and locations!\n');
-    process.exit(0);
   })
   .catch((error) => {
     console.error('\n💥 Seeding failed:', error);
-    process.exit(1);
+    process.exitCode = 1;
+  })
+  .finally(async () => {
+    await pool.end();
+    process.exit(process.exitCode ?? 0);
   });

@@ -20,6 +20,9 @@ function parseQueryInt(
   }
 
   const parsed = Number.parseInt(raw, 10);
+  if (!Number.isSafeInteger(parsed)) {
+    throw new ApiError(400, `${field} must be a safe integer`);
+  }
   if (parsed < options.min) {
     throw new ApiError(400, `${field} must be at least ${options.min}`);
   }
