@@ -9,6 +9,7 @@ import Navigation from '@/sections/Navigation';
 import Footer from '@/sections/Footer';
 import Breadcrumb from '@/components/shared/Breadcrumb';
 import { PageContainer } from '@/components/shared/PageHero';
+import OptimizedImage from '@/components/shared/OptimizedImage';
 import SocialShareButtons from '@/components/shared/SocialShareButtons';
 import { Progress } from '@/components/ui/progress';
 import { useCMS, useDonationPackages } from '@/contexts/CMSContext';
@@ -62,9 +63,11 @@ export default function CampaignDetailPage() {
 
       {/* Hero */}
       <div className="relative min-h-[55vh] md:min-h-[60vh] bg-[#050505] flex flex-col justify-end">
-        <img
+        <OptimizedImage
           src={campaign.heroImage || '/images/cause-1.jpg'}
           alt={campaign.title}
+          width={1920}
+          priority
           className="absolute inset-0 h-full w-full object-cover object-center opacity-60"
         />
         <div className="absolute inset-0 bg-gradient-to-r from-[#050505]/90 via-[#050505]/50 to-[#050505]/20" />

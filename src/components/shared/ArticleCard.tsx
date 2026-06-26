@@ -1,4 +1,5 @@
 import { Link } from 'react-router';
+import OptimizedImage from '@/components/shared/OptimizedImage';
 import type { Article } from '@/types/content';
 
 export default function ArticleCard({
@@ -27,7 +28,7 @@ export default function ArticleCard({
     return (
       <Link to={href} className="group grid md:grid-cols-2 gap-8 bg-[#050505] rounded-3xl overflow-hidden">
         <div className="h-64 md:h-auto overflow-hidden">
-          <img src={cardImage} alt={article.heroImageAlt} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700" />
+          <OptimizedImage src={cardImage} alt={article.heroImageAlt} width={800} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700" />
         </div>
         <div className="p-8 md:p-12 flex flex-col justify-center">
           <span className="text-[#F5C400] text-sm font-semibold uppercase tracking-wider mb-3">{article.category}</span>
@@ -44,7 +45,7 @@ export default function ArticleCard({
   return (
     <Link to={href} className="group block">
       <div className="rounded-2xl overflow-hidden mb-4">
-        <img src={cardImage} alt={article.heroImageAlt} className="w-full h-56 object-cover group-hover:scale-105 transition-transform duration-500" loading="lazy" />
+        <OptimizedImage src={cardImage} alt={article.heroImageAlt} width={600} className="w-full h-56 object-cover group-hover:scale-105 transition-transform duration-500" />
       </div>
       <span className="text-[#F5C400] text-xs font-semibold uppercase">{article.category}</span>
       <h3 className="text-lg font-semibold mt-1 mb-2 group-hover:text-[#F5C400] transition-colors leading-snug">{article.title}</h3>

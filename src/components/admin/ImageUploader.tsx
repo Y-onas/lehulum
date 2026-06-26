@@ -3,6 +3,7 @@ import { Check, Folder, Image, RefreshCw, Search, Upload, X } from 'lucide-react
 import { useAuth } from '@clerk/clerk-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
+import { IMAGE_WIDTHS, optimizeImageSrc } from '@/lib/image';
 
 interface ImageUploaderProps {
   value?: string;
@@ -46,7 +47,9 @@ export default function ImageUploader({ value, onChange, label, currentImageUrl,
     };
   }, [localPreviewUrl]);
 
-  const getImageUrl = (item: any) => item?.secureUrl || item?.secure_url || item?.url || '';
+  const getRawImageUrl = (item: any) => item?.secureUrl || item?.secure_url || item?.url || '';
+  const getDisplayImageUrl = (item: any, width = IMAGE_WIDTHS.content) =>
+    optimizeImageSrc(getRawImageUrl(item), { width });
   const getImageLabel = (item: any) => item.originalFilename || item.original_filename || item.cloudinary_public_id?.split('/').pop() || item.id;
   const getFolder = (item: any) => item.folder || item.cloudinary_public_id?.split('/').slice(0, -1).join('/') || 'uncategorized';
 
@@ -62,7 +65,7 @@ export default function ImageUploader({ value, onChange, label, currentImageUrl,
   const filteredMedia = useMemo(() => {
     const query = search.trim().toLowerCase();
     return mediaItems.filter((item) => {
-      const imageUrl = getImageUrl(item);
+      const imageUrl = getRawImageUrl(item);
       const itemFolder = getFolder(item);
       const labelText = getImageLabel(item).toLowerCase();
       const matchesFolder = folderFilter === 'all' || itemFolder === folderFilter;
@@ -241,7 +244,7 @@ export default function ImageUploader({ value, onChange, label, currentImageUrl,
 
       const result = await response.json();
       const mediaId = result.data.id;
-      const imageUrl = getImageUrl(result.data);
+      const imageUrl = getRawImageUrl(result.data);
 
       if (!mediaId || !imageUrl) {
         throw new Error('Upload finished but the server did not return a usable image URL');
@@ -295,7 +298,7 @@ export default function ImageUploader({ value, onChange, label, currentImageUrl,
   };
 
   const handleReuse = (item: any) => {
-    const imageUrl = getImageUrl(item);
+    const imageUrl = getRawImageUrl(item);
     if (!imageUrl) {
       toast.error('Selected media has no image URL');
       return;
@@ -328,7 +331,7 @@ export default function ImageUploader({ value, onChange, label, currentImageUrl,
 
       {preview ? (
         <div className="relative rounded-lg border border-gray-200 overflow-hidden bg-white">
-          <img src={preview} alt={label} className="w-full h-56 object-cover" />
+          <img src={optimizeImageSrc(preview, { width: IMAGE_WIDTHS.content })} alt={label} className="w-full h-56 object-cover" />
           <button
             type="button"
             onClick={handleRemove}
@@ -507,7 +510,7 @@ export default function ImageUploader({ value, onChange, label, currentImageUrl,
                   className="grid grid-cols-2 gap-3 outline-none sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5"
                 >
                   {filteredMedia.map((item, index) => {
-                    const imageUrl = getImageUrl(item);
+                    const imageUrl = getDisplayImageUrl(item, IMAGE_WIDTHS.card);
                     const selected = value === item.id;
                     const active = index === activeIndex;
                     return (

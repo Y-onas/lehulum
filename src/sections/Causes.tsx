@@ -4,6 +4,7 @@ import { useEffect, useRef } from 'react';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { useCMS } from '@/contexts/CMSContext';
+import OptimizedImage from '@/components/shared/OptimizedImage';
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -46,7 +47,7 @@ export default function Causes() {
             campaigns.map((cause) => (
               <div key={cause.id} className="cause-card bg-[#141414] rounded-3xl overflow-hidden border border-white/10">
                 <div className="h-48 overflow-hidden">
-                  <img src={cause.heroImage} alt={cause.title} className="w-full h-full object-cover hover:scale-105 transition-transform duration-500" />
+                  <OptimizedImage src={cause.heroImage} alt={cause.title} width={800} className="w-full h-full object-cover hover:scale-105 transition-transform duration-500" />
                 </div>
                 <div className="p-6 text-white">
                   <h3 className="text-h3 mb-4 leading-snug">{cause.title}</h3>

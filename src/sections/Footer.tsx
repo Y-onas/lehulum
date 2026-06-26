@@ -1,6 +1,7 @@
 import { Link, useLocation } from 'react-router';
 import { ArrowRight } from 'lucide-react';
 import { useSiteSettings } from '@/contexts/CMSContext';
+import OptimizedImage from '@/components/shared/OptimizedImage';
 
 export default function Footer() {
   const settings = useSiteSettings();
@@ -30,7 +31,7 @@ export default function Footer() {
         <div className="mb-16">
           <div className="flex items-center gap-3 mb-3">
             <div className="h-12 w-12 overflow-hidden rounded-full bg-white flex items-center justify-center">
-              <img src={settings.logo} alt={settings.orgName} className="h-16 w-16 object-cover" />
+              <OptimizedImage src={settings.logo} alt={settings.orgName} width={128} className="h-16 w-16 object-cover" />
             </div>
             <div>
               <h3 className="text-[#F5C400] text-xl font-bold">{settings.orgName}</h3>

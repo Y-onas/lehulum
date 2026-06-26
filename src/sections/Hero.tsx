@@ -2,6 +2,7 @@ import { Link } from 'react-router';
 import { ArrowRight } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 import gsap from 'gsap';
+import OptimizedImage from '@/components/shared/OptimizedImage';
 import { useHomepage, useSiteSettings } from '@/contexts/CMSContext';
 
 export default function Hero() {
@@ -37,9 +38,11 @@ export default function Hero() {
       className="relative w-full min-h-[100dvh] flex flex-col justify-end overflow-hidden bg-[#050505]"
     >
       <div className="absolute inset-0">
-        <img
+        <OptimizedImage
           src={hp.heroImage}
           alt=""
+          width={1920}
+          priority
           className="h-full w-full object-cover object-center"
         />
         <div className="absolute inset-0 bg-gradient-to-r from-[#050505]/90 via-[#050505]/45 to-[#050505]/15" />

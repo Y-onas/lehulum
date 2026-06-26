@@ -1,6 +1,7 @@
 import { Link } from 'react-router';
 import { ArrowRight } from 'lucide-react';
 import type { Campaign } from '@/types/content';
+import OptimizedImage from '@/components/shared/OptimizedImage';
 import { Progress } from '@/components/ui/progress';
 
 export default function CampaignProgressCard({ campaign }: { campaign: Campaign }) {
@@ -11,7 +12,7 @@ export default function CampaignProgressCard({ campaign }: { campaign: Campaign 
   return (
     <div className="bg-[#141414] rounded-3xl overflow-hidden border border-white/10">
       <div className="h-48 overflow-hidden">
-        <img src={campaign.heroImage || '/images/cause-1.jpg'} alt={campaign.title} className="w-full h-full object-cover hover:scale-105 transition-transform duration-500" />
+        <OptimizedImage src={campaign.heroImage || '/images/cause-1.jpg'} alt={campaign.title} width={800} className="w-full h-full object-cover hover:scale-105 transition-transform duration-500" />
       </div>
       <div className="p-6">
         <div className="flex gap-2 mb-3">

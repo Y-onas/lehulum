@@ -4,6 +4,7 @@ import { useEffect, useRef } from 'react';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { useHomepage } from '@/contexts/CMSContext';
+import OptimizedImage from '@/components/shared/OptimizedImage';
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -34,7 +35,7 @@ export default function About() {
             </Link>
           </div>
           <div ref={imageRef} className="card-rounded">
-            <img src={hp.aboutImage} alt="ENT outreach clinic" className="w-full h-[400px] md:h-[500px] object-cover rounded-2xl" />
+            <OptimizedImage src={hp.aboutImage} alt="ENT outreach clinic" width={1200} className="w-full h-[400px] md:h-[500px] object-cover rounded-2xl" />
           </div>
         </div>
       </div>

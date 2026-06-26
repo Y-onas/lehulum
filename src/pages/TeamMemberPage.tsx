@@ -9,6 +9,7 @@ import {
 import Navigation from '@/sections/Navigation';
 import Footer from '@/sections/Footer';
 import { PageContainer } from '@/components/shared/PageHero';
+import OptimizedImage from '@/components/shared/OptimizedImage';
 import { useCMS } from '@/contexts/CMSContext';
 import { parseQualifications, parseBioSections } from '@/lib/format';
 import {
@@ -59,9 +60,10 @@ export default function TeamMemberPage() {
       {/* Profile hero */}
       <section className="relative bg-[#050505] pt-28 pb-10 md:pb-14 overflow-hidden">
         <div className="absolute inset-0 opacity-20">
-          <img
+          <OptimizedImage
             src={member.image || '/images/about-clinic.png'}
             alt=""
+            width={800}
             className="h-full w-full object-cover object-top blur-sm scale-105"
           />
         </div>
@@ -108,9 +110,11 @@ export default function TeamMemberPage() {
           <div className="lg:col-span-4 xl:col-span-3">
             <div className="lg:sticky lg:top-28 space-y-4">
               <div className="rounded-3xl overflow-hidden border border-gray-200 bg-[#F4F4F2] shadow-sm">
-                <img
+                <OptimizedImage
                   src={member.image || '/images/about-clinic.png'}
                   alt={member.name}
+                  width={600}
+                  priority
                   className="w-full aspect-[3/4] object-cover object-top"
                 />
               </div>

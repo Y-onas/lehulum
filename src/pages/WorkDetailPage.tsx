@@ -15,6 +15,7 @@ import Footer from '@/sections/Footer';
 import Breadcrumb from '@/components/shared/Breadcrumb';
 import VideoCard from '@/components/shared/VideoCard';
 import { PageContainer } from '@/components/shared/PageHero';
+import OptimizedImage from '@/components/shared/OptimizedImage';
 import { useCMS } from '@/contexts/CMSContext';
 
 function formatDate(value?: string) {
@@ -73,7 +74,7 @@ export default function WorkDetailPage() {
 
       {/* Hero */}
       <div className="relative h-[60vh] min-h-[420px] bg-[#050505]">
-        <img src={work.heroImage} alt={work.title} className="w-full h-full object-cover opacity-55" />
+        <OptimizedImage src={work.heroImage} alt={work.title} width={1920} priority className="w-full h-full object-cover opacity-55" />
         <div className="absolute inset-0 bg-gradient-to-t from-[#050505] via-[#050505]/40 to-transparent" />
         <div className="absolute bottom-0 left-0 right-0">
           <div className="section-container pb-12">
@@ -169,12 +170,12 @@ export default function WorkDetailPage() {
                 <h3 className="text-h3 mb-5">Gallery</h3>
                 <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
                   {work.gallery.map((img, i) => (
-                    <img
+                    <OptimizedImage
                       key={i}
                       src={img}
                       alt=""
+                      width={600}
                       className="rounded-2xl w-full h-44 object-cover hover:opacity-90 transition-opacity"
-                      loading="lazy"
                     />
                   ))}
                 </div>
@@ -203,9 +204,10 @@ export default function WorkDetailPage() {
                       className="group bg-white rounded-2xl border border-black/5 shadow-sm overflow-hidden hover:shadow-lg transition-shadow"
                     >
                       <div className="h-40 overflow-hidden">
-                        <img
+                        <OptimizedImage
                           src={a.cardImage || a.heroImage}
                           alt=""
+                          width={600}
                           className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                         />
                       </div>

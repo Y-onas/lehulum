@@ -6,6 +6,7 @@ import ShareSidebar from '@/components/shared/ShareSidebar';
 import ContentBlockRenderer from '@/components/shared/ContentBlockRenderer';
 import SocialShareButtons from '@/components/shared/SocialShareButtons';
 import { PageContainer } from '@/components/shared/PageHero';
+import OptimizedImage from '@/components/shared/OptimizedImage';
 import { SECTIONS, useSectionPosts } from '@/contexts/CMSContext';
 import type { SectionKey } from '@/lib/sectionConfig';
 
@@ -36,7 +37,7 @@ export default function SectionPostDetailPage({ section }: { section: SectionKey
     <>
       <Navigation />
       <div className="relative bg-[#e8e8e8] min-h-[40vh] md:min-h-[50vh]">
-        <img src={post.heroImage} alt={post.title} className="w-full h-[40vh] md:h-[50vh] object-cover" />
+        <OptimizedImage src={post.heroImage} alt={post.title} width={1600} priority className="w-full h-[40vh] md:h-[50vh] object-cover" />
       </div>
 
       <PageContainer>

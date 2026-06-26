@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { useCMS } from '@/contexts/CMSContext';
+import OptimizedImage from '@/components/shared/OptimizedImage';
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -115,10 +116,12 @@ export default function Programs() {
         <div ref={desktopFrameRef} className="grid md:grid-cols-2 gap-8 md:gap-10">
           <div className="hidden md:block">
             <div className="h-[calc(100vh-200px)] rounded-3xl overflow-hidden bg-white">
-              <img
+              <OptimizedImage
                 key={activeProgram.id}
                 src={activeProgram.heroImage}
                 alt={activeProgram.title}
+                width={1920}
+                priority
                 className="w-full h-full object-cover"
               />
             </div>
@@ -162,7 +165,7 @@ export default function Programs() {
                 }`}
               >
                 <div className="mb-4 rounded-2xl overflow-hidden h-48">
-                  <img src={program.heroImage} alt={program.title} className="w-full h-full object-cover" />
+                  <OptimizedImage src={program.heroImage} alt={program.title} width={800} className="w-full h-full object-cover" />
                 </div>
                 <span className="inline-block px-3 py-1 bg-[#F5C400]/10 text-[#F5C400] text-sm font-medium rounded-full mb-4">{program.projectType}</span>
                 <h3 className="text-h3 mb-3">{program.title}</h3>

@@ -4,6 +4,7 @@ import { Mail, MapPin, Phone } from 'lucide-react';
 import Navigation from '@/sections/Navigation';
 import Footer from '@/sections/Footer';
 import { useSiteSettings } from '@/contexts/CMSContext';
+import OptimizedImage from '@/components/shared/OptimizedImage';
 
 type ContactType = 'contact' | 'outreach' | 'partnership';
 
@@ -79,7 +80,7 @@ export default function ContactPage() {
       {/* Hero */}
       <section className="relative min-h-[42vh] md:min-h-[52vh] flex items-center justify-center overflow-hidden bg-[#050505]">
         <div className="absolute inset-0">
-          <img src="/images/about-clinic.png" alt="" className="w-full h-full object-cover opacity-50" />
+          <OptimizedImage src="/images/about-clinic.png" alt="" width={1600} priority className="w-full h-full object-cover opacity-50" />
           <div className="absolute inset-0 bg-gradient-to-t from-[#050505] via-[#050505]/50 to-[#050505]/30" />
         </div>
         <div className="relative z-10 text-center px-6 pt-28 pb-16 max-w-4xl mx-auto">

@@ -19,7 +19,7 @@ function TeamMemberCard({ member }: { member: TeamMember }) {
   return (
     <Link
       to={`/team/${member.slug}`}
-      className="group flex flex-col w-full max-w-[320px] rounded-3xl border border-gray-200 bg-white overflow-hidden shadow-sm hover:shadow-md hover:border-[#F5C400]/30 transition-all duration-300"
+      className="group relative z-0 flex flex-col w-full max-w-[320px] rounded-3xl border border-gray-200 bg-white overflow-hidden shadow-sm hover:shadow-md hover:border-[#F5C400]/30 transition-all duration-300"
     >
       <div className="relative aspect-[4/5] overflow-hidden bg-[#F4F4F2]">
         <img
@@ -126,7 +126,7 @@ export default function TeamPage() {
         )}
       </section>
 
-      <PageContainer>
+      <PageContainer className="relative z-0">
         {members.length === 0 ? (
           <div className="text-center py-16 text-[#333333]">
             <p className="text-lg">Team profiles will appear here soon.</p>

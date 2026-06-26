@@ -7,6 +7,7 @@ import {
   adminLoginUrl,
   adminSignOutRedirectUrl,
 } from '@/lib/auth';
+import OptimizedImage from '@/components/shared/OptimizedImage';
 
 function GoogleIcon() {
   return (
@@ -96,7 +97,7 @@ export default function AdminLoginCustom() {
         <div>
           <div className="flex items-center gap-3 mb-16">
             <div className="w-12 h-12 bg-[#FFD700] rounded-full flex items-center justify-center overflow-hidden">
-              <img src="/images/logo image only.png" alt="Lehulum" className="w-full h-full object-cover scale-150" />
+              <OptimizedImage src="/images/logo image only.png" alt="Lehulum" width={128} className="w-full h-full object-cover scale-150" />
             </div>
             <div>
               <h1 className="text-2xl font-bold">Lehulum</h1>

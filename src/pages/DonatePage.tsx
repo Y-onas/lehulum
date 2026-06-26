@@ -3,6 +3,7 @@ import { useSearchParams, Link } from 'react-router';
 import Navigation from '@/sections/Navigation';
 import Footer from '@/sections/Footer';
 import { useCampaigns, useDonationPackages } from '@/contexts/CMSContext';
+import OptimizedImage from '@/components/shared/OptimizedImage';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 
 const USD_TO_ETB = 58; // Approximate exchange rate
@@ -280,9 +281,10 @@ export default function DonatePage() {
                                 : 'border-gray-200 hover:border-[#F5C400]/30 bg-white'
                             }`}
                           >
-                            <img 
-                              src={c.heroImage} 
+                            <OptimizedImage
+                              src={c.heroImage}
                               alt={c.title}
+                              width={128}
                               className="w-16 h-16 rounded-xl object-cover"
                             />
                             <div className="flex-1 min-w-0">

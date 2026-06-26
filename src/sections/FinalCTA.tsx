@@ -4,6 +4,7 @@ import { useEffect, useRef } from 'react';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { useHomepage } from '@/contexts/CMSContext';
+import OptimizedImage from '@/components/shared/OptimizedImage';
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -44,7 +45,7 @@ export default function FinalCTA() {
       <div className="section-container">
         <div className="cta-grid grid md:grid-cols-2 gap-6">
           <div className="relative rounded-3xl overflow-hidden h-[400px] md:h-[500px]">
-            <img src={hp.donationCtaImage} alt="ENT outreach impact" className="w-full h-full object-cover" />
+            <OptimizedImage src={hp.donationCtaImage} alt="ENT outreach impact" width={1200} className="w-full h-full object-cover" />
             <div
               className="absolute inset-0"
               style={{
@@ -66,10 +67,10 @@ export default function FinalCTA() {
 
           <div className="grid grid-cols-2 gap-6">
             <div className="rounded-3xl overflow-hidden h-[180px] md:h-[230px]">
-              <img src="/images/cta-equipment.jpg" alt="ENT medical equipment" className="w-full h-full object-cover" />
+              <OptimizedImage src="/images/cta-equipment.jpg" alt="ENT medical equipment" width={600} className="w-full h-full object-cover" />
             </div>
             <div className="rounded-3xl overflow-hidden h-[180px] md:h-[230px]">
-              <img src="/images/impact-3.jpg" alt="Community impact" className="w-full h-full object-cover" />
+              <OptimizedImage src="/images/impact-3.jpg" alt="Community impact" width={600} className="w-full h-full object-cover" />
             </div>
 
             <div className="col-span-2 bg-[#050505] rounded-3xl p-6 md:p-8 flex flex-col justify-between h-[200px] md:h-[230px]">

@@ -1,6 +1,7 @@
 import type { ContentBlock } from '@/types/content';
 import { Link } from 'react-router';
 import PullQuote from './PullQuote';
+import OptimizedImage from './OptimizedImage';
 
 interface Props {
   blocks: ContentBlock[];
@@ -92,11 +93,11 @@ export default function ContentBlockRenderer({ blocks, campaigns = [] }: Props) 
           case 'image':
             return (
               <figure key={block.id} className="my-10">
-                <img
+                <OptimizedImage
                   src={String(block.data.src ?? '')}
                   alt={String(block.data.alt ?? '')}
+                  width={1200}
                   className="w-full rounded-2xl"
-                  loading="lazy"
                 />
                 {block.data.caption ? (
                   <figcaption className="article-caption mt-3">{String(block.data.caption)}</figcaption>

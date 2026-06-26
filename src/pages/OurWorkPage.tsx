@@ -3,6 +3,7 @@ import { Link } from 'react-router';
 import Navigation from '@/sections/Navigation';
 import Footer from '@/sections/Footer';
 import PageHero, { PageContainer } from '@/components/shared/PageHero';
+import OptimizedImage from '@/components/shared/OptimizedImage';
 import { useWorks } from '@/contexts/CMSContext';
 import { ArrowRight } from 'lucide-react';
 
@@ -34,7 +35,7 @@ export default function OurWorkPage() {
           {filtered.map((work) => (
             <Link key={work.id} to={`/our-work/${work.slug}`} className="group bg-white rounded-3xl overflow-hidden shadow-sm border border-black/5">
               <div className="h-48 overflow-hidden">
-                <img src={work.heroImage} alt={work.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
+                <OptimizedImage src={work.heroImage} alt={work.title} width={800} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
               </div>
               <div className="p-6">
                 <span className="text-xs font-semibold text-[#F5C400] uppercase">{work.projectType}</span>

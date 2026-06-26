@@ -1,4 +1,5 @@
 import { Link } from 'react-router';
+import OptimizedImage from '@/components/shared/OptimizedImage';
 
 interface PageHeroProps {
   title: string;
@@ -12,7 +13,7 @@ export default function PageHero({ title, subtitle, image }: PageHeroProps) {
     <section className="relative min-h-[40vh] md:min-h-[50vh] flex items-end overflow-hidden bg-[#050505]">
       {image && (
         <div className="absolute inset-0">
-          <img src={image} alt="" className="w-full h-full object-cover opacity-50" />
+          <OptimizedImage src={image} alt="" width={1600} priority className="w-full h-full object-cover opacity-50" />
           <div className="absolute inset-0 bg-gradient-to-t from-[#050505] via-[#050505]/60 to-transparent" />
         </div>
       )}

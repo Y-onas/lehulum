@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { useHomepage } from '@/contexts/CMSContext';
+import OptimizedImage from '@/components/shared/OptimizedImage';
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -34,7 +35,7 @@ export default function Impact() {
         <div ref={cardsRef} className="grid md:grid-cols-3 gap-6">
           {hp.impactStats.map((stat) => (
             <div key={stat.id} className="impact-card image-card h-[400px] md:h-[450px]">
-              <img src={stat.image} alt={stat.label} className="w-full h-full object-cover" />
+              <OptimizedImage src={stat.image} alt={stat.label} width={800} className="w-full h-full object-cover" />
               <div className="image-card-content text-white">
                 <div className="text-5xl md:text-6xl font-bold mb-2">{stat.number}</div>
                 <div className="text-lg font-semibold mb-1">{stat.label}</div>

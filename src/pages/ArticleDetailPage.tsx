@@ -8,6 +8,7 @@ import SocialShareButtons from '@/components/shared/SocialShareButtons';
 import RelatedArticles from '@/components/shared/RelatedArticles';
 import ArticleSelectedTopics from '@/components/shared/ArticleSelectedTopics';
 import { PageContainer } from '@/components/shared/PageHero';
+import OptimizedImage from '@/components/shared/OptimizedImage';
 import { useArticles, useCampaigns } from '@/contexts/CMSContext';
 
 export default function ArticleDetailPage() {
@@ -41,7 +42,7 @@ export default function ArticleDetailPage() {
     <>
       <Navigation />
       <div className="relative bg-[#e8e8e8] min-h-[40vh] md:min-h-[50vh]">
-        <img src={article.heroImage} alt={article.heroImageAlt} className="w-full h-[40vh] md:h-[50vh] object-cover" />
+        <OptimizedImage src={article.heroImage} alt={article.heroImageAlt} width={1600} priority className="w-full h-[40vh] md:h-[50vh] object-cover" />
       </div>
 
       <PageContainer>

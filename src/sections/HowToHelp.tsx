@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { useDonationPackages } from '@/contexts/CMSContext';
+import OptimizedImage from '@/components/shared/OptimizedImage';
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -163,7 +164,7 @@ export default function HowToHelp() {
               <div key={index} className="min-w-[300px] md:min-w-[340px] h-[420px] rounded-3xl overflow-hidden relative flex-shrink-0">
                 <div className="absolute inset-0 bg-[#050505]">
                   {card.image && (
-                    <img src={card.image} alt={card.title} className="w-full h-full object-cover" />
+                    <OptimizedImage src={card.image} alt={card.title} width={600} className="w-full h-full object-cover" />
                   )}
                   <div
                     className="absolute inset-0"
