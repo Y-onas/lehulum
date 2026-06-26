@@ -1,0 +1,61 @@
+import type { AboutPageConfig, HomepageConfig, SiteSettings } from '@/types/content';
+
+export const DEFAULT_ABOUT_PAGE_CONFIG: AboutPageConfig = {
+  heroLabel: 'Who We Are',
+  heroTitle: '',
+  heroIntro: '',
+  missionTitle: 'Our Mission',
+  visionTitle: 'Our Vision',
+  storySectionLabel: 'Our Story',
+  storyHeading: 'Specialized Care Where Access Is Limited',
+  aboutBody:
+    'Lehulum Pan-African Health Support brings ear, nose, and throat specialist care to African communities where the nearest ENT doctor may be hours — or days — away. Through mobile clinics, screening missions, and surgical camps, we bridge the gap between need and care.',
+  aboutImage: '/images/hero_about_new.png',
+  impactSectionTitle: 'Impact at a glance',
+  valuesSectionLabel: 'Our Values',
+  valuesHeading: 'What guides our work',
+  ctaTeamLabel: 'Meet Our Team',
+  ctaTeamLink: '/team',
+  ctaSupportLabel: 'Support Our Mission',
+  ctaSupportLink: '/campaigns',
+};
+
+export interface ResolvedAboutPage extends AboutPageConfig {
+  heroTitleResolved: string;
+  heroIntroResolved: string;
+}
+
+export function mergeAboutPageConfig(raw?: Partial<AboutPageConfig> | null): AboutPageConfig {
+  return {
+    ...DEFAULT_ABOUT_PAGE_CONFIG,
+    ...(raw || {}),
+  };
+}
+
+export function resolveAboutPage(
+  settings: SiteSettings,
+  homepage: HomepageConfig
+): ResolvedAboutPage {
+  const cfg = mergeAboutPageConfig(settings.aboutPage);
+  const aboutBody = cfg.aboutBody || homepage.aboutBody || DEFAULT_ABOUT_PAGE_CONFIG.aboutBody;
+  const aboutImage = cfg.aboutImage || homepage.aboutImage || DEFAULT_ABOUT_PAGE_CONFIG.aboutImage;
+  const storyHeading =
+    cfg.storyHeading || homepage.aboutHeading || DEFAULT_ABOUT_PAGE_CONFIG.storyHeading;
+
+  const heroTitleResolved =
+    cfg.heroTitle.trim() ||
+    `About ${settings.orgName.split(' ')[0] || settings.orgName || 'Us'}`;
+
+  const heroIntroResolved =
+    cfg.heroIntro.trim() ||
+    [settings.motto, settings.tagline, aboutBody].filter(Boolean).join(' — ');
+
+  return {
+    ...cfg,
+    aboutBody,
+    aboutImage,
+    storyHeading,
+    heroTitleResolved,
+    heroIntroResolved,
+  };
+}

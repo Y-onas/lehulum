@@ -1,4 +1,8 @@
 import { query, queryOne } from '../../config/database.js';
+import {
+  DEFAULT_ABOUT_PAGE_CONFIG,
+  mergeAboutPageConfig,
+} from './about-page.defaults.js';
 
 const DEFAULT_ABOUT = {
   tagline: 'Access to Excellence',
@@ -18,14 +22,22 @@ const DEFAULT_ABOUT = {
   ],
 };
 
+function normalizeSettingsRow(settings: any) {
+  if (!settings) return settings;
+  return {
+    ...settings,
+    about_page_config: mergeAboutPageConfig(settings.about_page_config),
+  };
+}
+
 export async function getSiteSettings() {
   let settings = await queryOne('SELECT * FROM site_settings WHERE id = $1', ['global']);
 
   if (!settings) {
     await query(
       `INSERT INTO site_settings
-       (id, organization_name, primary_color, tagline, motto, mission_statement, vision, about_history, values)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+       (id, organization_name, primary_color, tagline, motto, mission_statement, vision, about_history, values, about_page_config)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
       [
         'global',
         'Lehulum Pan-African Health Support',
@@ -36,13 +48,14 @@ export async function getSiteSettings() {
         DEFAULT_ABOUT.vision,
         DEFAULT_ABOUT.aboutHistory,
         DEFAULT_ABOUT.values,
+        JSON.stringify(DEFAULT_ABOUT_PAGE_CONFIG),
       ]
     );
 
     settings = await queryOne('SELECT * FROM site_settings WHERE id = $1', ['global']);
   }
 
-  return settings;
+  return normalizeSettingsRow(settings);
 }
 
 export async function updateSiteSettings(data: any, updatedBy: string) {
@@ -69,12 +82,13 @@ export async function updateSiteSettings(data: any, updatedBy: string) {
     'vision',
     'about_history',
     'values',
+    'about_page_config',
   ];
 
   for (const field of allowedFields) {
     const camelField = field.replace(/_([a-z])/g, (_, letter) => letter.toUpperCase());
     if (data[camelField] !== undefined) {
-      if (['social_links', 'seo_defaults'].includes(field) && data[camelField]) {
+      if (['social_links', 'seo_defaults', 'about_page_config'].includes(field) && data[camelField]) {
         fields.push(`${field} = $${paramIndex}`);
         params.push(JSON.stringify(data[camelField]));
       } else {

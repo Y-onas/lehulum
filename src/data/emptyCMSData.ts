@@ -1,4 +1,4 @@
-import type { CMSData } from '@/types/content';
+import { DEFAULT_ABOUT_PAGE_CONFIG } from '@/lib/aboutPageDefaults';
 
 /** Empty CMS shell — public site shows only what you create in admin / API. */
 export const emptyCMSData: CMSData = {
@@ -56,5 +56,6 @@ export const emptyCMSData: CMSData = {
     youtubeChannel: '',
     footerMarqueeWords: [],
     footerLinks: [],
+    aboutPage: { ...DEFAULT_ABOUT_PAGE_CONFIG },
   },
 };

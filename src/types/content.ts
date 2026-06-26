@@ -266,6 +266,25 @@ export interface HomepageConfig {
   partners: Partner[];
 }
 
+export interface AboutPageConfig {
+  heroLabel: string;
+  heroTitle: string;
+  heroIntro: string;
+  missionTitle: string;
+  visionTitle: string;
+  storySectionLabel: string;
+  storyHeading: string;
+  aboutBody: string;
+  aboutImage: string;
+  impactSectionTitle: string;
+  valuesSectionLabel: string;
+  valuesHeading: string;
+  ctaTeamLabel: string;
+  ctaTeamLink: string;
+  ctaSupportLabel: string;
+  ctaSupportLink: string;
+}
+
 export interface SiteSettings {
   orgName: string;
   tagline: string;
@@ -284,6 +303,7 @@ export interface SiteSettings {
   vision: string;
   aboutHistory: string;
   values: string[];
+  aboutPage: AboutPageConfig;
 }
 
 export interface AdminUser {

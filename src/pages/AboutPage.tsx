@@ -7,10 +7,11 @@ import {
 import Navigation from '@/sections/Navigation';
 import Footer from '@/sections/Footer';
 import { PageContainer } from '@/components/shared/PageHero';
-import { useHomepage, useSiteSettings } from '@/contexts/CMSContext';
+import { useAboutPage, useHomepage, useSiteSettings } from '@/contexts/CMSContext';
 
 export default function AboutPage() {
   const settings = useSiteSettings();
+  const about = useAboutPage();
   const hp = useHomepage();
   const impactStats = hp.impactStats?.slice(0, 3) || [];
 
@@ -20,9 +21,9 @@ export default function AboutPage() {
 
       {/* Hero */}
       <section className="relative min-h-[50vh] md:min-h-[55vh] bg-[#050505] flex flex-col justify-end overflow-hidden">
-        {hp.aboutImage && (
+        {about.aboutImage && (
           <img
-            src={hp.aboutImage}
+            src={about.aboutImage}
             alt=""
             className="absolute inset-0 h-full w-full object-cover object-center opacity-55"
           />
@@ -40,13 +41,13 @@ export default function AboutPage() {
           <div className="max-w-3xl">
             <div className="section-label text-white/80 mb-4">
               <span className="dot-indicator" />
-              Who We Are
+              {about.heroLabel}
             </div>
             <h1 className="text-3xl sm:text-4xl md:text-5xl font-bold text-white leading-tight tracking-tight">
-              About {settings.orgName.split(' ')[0]}
+              {about.heroTitleResolved}
             </h1>
             <p className="mt-4 text-base md:text-lg text-white/75 max-w-2xl leading-relaxed">
-              {[settings.motto, settings.tagline, hp.aboutBody].filter(Boolean).join(' — ')}
+              {about.heroIntroResolved}
             </p>
           </div>
         </div>
@@ -61,7 +62,7 @@ export default function AboutPage() {
             <div className="inline-flex items-center justify-center w-12 h-12 rounded-2xl bg-[#F5C400]/10 text-[#F5C400] mb-5">
               <Target size={22} />
             </div>
-            <h2 className="text-2xl md:text-3xl font-bold mb-4">Our Mission</h2>
+            <h2 className="text-2xl md:text-3xl font-bold mb-4">{about.missionTitle}</h2>
             <p className="text-[#333333] text-base md:text-lg leading-relaxed">{settings.mission}</p>
           </div>
           )}
@@ -71,7 +72,7 @@ export default function AboutPage() {
             <div className="inline-flex items-center justify-center w-12 h-12 rounded-2xl bg-[#050505] text-white mb-5">
               <Eye size={22} />
             </div>
-            <h2 className="text-2xl md:text-3xl font-bold mb-4">Our Vision</h2>
+            <h2 className="text-2xl md:text-3xl font-bold mb-4">{about.visionTitle}</h2>
             <p className="text-[#333333] text-base md:text-lg leading-relaxed">{settings.vision}</p>
           </div>
           )}
@@ -81,7 +82,7 @@ export default function AboutPage() {
         {/* Impact strip */}
         {impactStats.length > 0 && (
           <div className="mt-12 rounded-3xl bg-[#050505] text-white px-6 py-8 md:px-10 md:py-10">
-            <p className="text-xs uppercase tracking-widest text-white/50 mb-6">Impact at a glance</p>
+            <p className="text-xs uppercase tracking-widest text-white/50 mb-6">{about.impactSectionTitle}</p>
             <div className="grid sm:grid-cols-3 gap-8">
               {impactStats.map((stat) => (
                 <div key={stat.id}>
@@ -101,15 +102,15 @@ export default function AboutPage() {
           <div>
             <div className="section-label mb-4">
               <span className="dot-indicator" />
-              Our Story
+              {about.storySectionLabel}
             </div>
-            <h2 className="text-h2 mb-6">{hp.aboutHeading || 'Our Story'}</h2>
+            <h2 className="text-h2 mb-6">{about.storyHeading}</h2>
             <p className="text-body text-lg leading-relaxed whitespace-pre-line">{settings.aboutHistory}</p>
           </div>
-          {hp.aboutImage && (
+          {about.aboutImage && (
           <div className="rounded-3xl overflow-hidden shadow-lg">
             <img
-              src={hp.aboutImage}
+              src={about.aboutImage}
               alt=""
               className="w-full h-[320px] md:h-[420px] object-cover"
             />
@@ -123,9 +124,9 @@ export default function AboutPage() {
           <div className="max-w-2xl mb-10">
             <div className="section-label mb-4">
               <span className="dot-indicator" />
-              Our Values
+              {about.valuesSectionLabel}
             </div>
-            <h2 className="text-h2 mb-3">What guides our work</h2>
+            <h2 className="text-h2 mb-3">{about.valuesHeading}</h2>
           </div>
 
           <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
@@ -143,15 +144,15 @@ export default function AboutPage() {
 
         {/* CTAs */}
         <div className="mt-16 md:mt-20 flex flex-wrap gap-4">
-          <Link to="/team" className="btn-primary inline-flex">
-            Meet Our Team
+          <Link to={about.ctaTeamLink} className="btn-primary inline-flex">
+            {about.ctaTeamLabel}
             <ArrowRight className="arrow-icon" size={18} />
           </Link>
           <Link
-            to="/campaigns"
+            to={about.ctaSupportLink}
             className="btn-outline border-black text-black hover:bg-black hover:text-white transition-colors inline-flex"
           >
-            Support Our Mission
+            {about.ctaSupportLabel}
             <ArrowRight className="arrow-icon" size={18} />
           </Link>
         </div>

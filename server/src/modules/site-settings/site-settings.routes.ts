@@ -25,6 +25,26 @@ const updateSettingsSchema = z.object({
   vision: z.string().optional(),
   aboutHistory: z.string().optional(),
   values: z.array(z.string().min(1)).optional(),
+  aboutPageConfig: z
+    .object({
+      heroLabel: z.string().max(200).optional(),
+      heroTitle: z.string().max(500).optional(),
+      heroIntro: z.string().optional(),
+      missionTitle: z.string().max(200).optional(),
+      visionTitle: z.string().max(200).optional(),
+      storySectionLabel: z.string().max(200).optional(),
+      storyHeading: z.string().max(500).optional(),
+      aboutBody: z.string().optional(),
+      aboutImage: z.string().max(2000).optional(),
+      impactSectionTitle: z.string().max(200).optional(),
+      valuesSectionLabel: z.string().max(200).optional(),
+      valuesHeading: z.string().max(500).optional(),
+      ctaTeamLabel: z.string().max(200).optional(),
+      ctaTeamLink: z.string().max(500).optional(),
+      ctaSupportLabel: z.string().max(200).optional(),
+      ctaSupportLink: z.string().max(500).optional(),
+    })
+    .optional(),
 });
 
 // Public endpoint
