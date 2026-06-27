@@ -14,6 +14,7 @@ import {
   Users,
   ShieldCheck,
   Tags,
+  Building2,
   MapPin,
   FolderTree,
   Shapes,
@@ -77,6 +78,7 @@ const groups: { label: string; items: Item[] }[] = [
     items: [
       { title: "Story Types", url: "/admin/story-types", icon: Shapes },
       { title: "Topics", url: "/admin/topics", icon: Tags },
+      { title: "Team Departments", url: "/admin/team-departments", icon: Building2 },
       { title: "Locations", url: "/admin/locations", icon: MapPin },
       { title: "Categories", url: "/admin/categories", icon: FolderTree },
     ],

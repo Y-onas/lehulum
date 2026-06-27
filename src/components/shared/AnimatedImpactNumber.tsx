@@ -1,4 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
+import gsap from 'gsap';
+import { ScrollTrigger } from 'gsap/ScrollTrigger';
+
+gsap.registerPlugin(ScrollTrigger);
 
 function parseImpactNumber(value: string) {
   const match = value.match(/^([^0-9]*)([\d,]+)(.*)$/);
@@ -21,12 +25,15 @@ type AnimatedImpactNumberProps = {
   value: string;
   className?: string;
   durationMs?: number;
+  /** Wait after scroll-into-view before counting (helps desktop card fades finish first). */
+  delayMs?: number;
 };
 
 export default function AnimatedImpactNumber({
   value,
   className,
   durationMs = 450,
+  delayMs = 0,
 }: AnimatedImpactNumberProps) {
   const ref = useRef<HTMLDivElement>(null);
   const hasAnimated = useRef(false);
@@ -44,33 +51,45 @@ export default function AnimatedImpactNumber({
 
     setDisplay(parsed.format(0));
 
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (!entry.isIntersecting || hasAnimated.current) return;
-        hasAnimated.current = true;
+    const runAnimation = () => {
+      if (hasAnimated.current) return;
+      hasAnimated.current = true;
 
-        const start = performance.now();
-        const { numeric, format } = parsed;
+      const start = performance.now();
+      const { numeric, format } = parsed;
 
-        const tick = (now: number) => {
-          const progress = Math.min((now - start) / durationMs, 1);
-          const eased = 1 - (1 - progress) ** 3;
-          setDisplay(format(numeric * eased));
-          if (progress < 1) {
-            requestAnimationFrame(tick);
-          } else {
-            setDisplay(value);
-          }
-        };
+      const tick = (now: number) => {
+        const progress = Math.min((now - start) / durationMs, 1);
+        const eased = 1 - (1 - progress) ** 3;
+        setDisplay(format(numeric * eased));
+        if (progress < 1) {
+          requestAnimationFrame(tick);
+        } else {
+          setDisplay(value);
+        }
+      };
 
-        requestAnimationFrame(tick);
+      requestAnimationFrame(tick);
+    };
+
+    let delayTimer: ReturnType<typeof setTimeout> | undefined;
+
+    const trigger = ScrollTrigger.create({
+      trigger: el,
+      start: 'top 88%',
+      once: true,
+      onEnter: () => {
+        delayTimer = setTimeout(runAnimation, delayMs);
       },
-      { threshold: 0.35 },
-    );
+    });
 
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, [durationMs, value]);
+    ScrollTrigger.refresh();
+
+    return () => {
+      if (delayTimer) clearTimeout(delayTimer);
+      trigger.kill();
+    };
+  }, [delayMs, durationMs, value]);
 
   return (
     <div ref={ref} className={className}>

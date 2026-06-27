@@ -10,6 +10,7 @@ export const emptyCMSData: CMSData = {
   works: [],
   videos: [],
   teamMembers: [],
+  teamDepartments: [],
   contactSubmissions: [],
   teleHealthPosts: [],
   researchPosts: [],

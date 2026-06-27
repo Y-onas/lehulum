@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useNavigate, useParams } from 'react-router';
+import { useNavigate, useParams, Link } from 'react-router';
 import { ArrowLeft, ChevronRight, FileText, Plus, Save, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAdminAPI } from '@/lib/api-client';
@@ -24,14 +24,10 @@ interface SocialLink {
   url: string;
 }
 
-const departments = [
-  'ENT Specialists',
-  'Nurses',
-  'Outreach Coordinators',
-  'Media and Storytelling',
-  'Operations',
-  'Advisors',
-];
+interface TeamDepartmentOption {
+  id: string;
+  name: string;
+}
 
 const emptyForm = {
   name: '',
@@ -42,7 +38,7 @@ const emptyForm = {
   imageUrl: '',
   email: '',
   phone: '',
-  department: '',
+  departmentId: '',
   qualifications: '',
   yearsExperience: '',
   featured: false,
@@ -89,8 +85,23 @@ export default function TeamMemberEditor() {
   const [loading, setLoading] = useState(!isNew);
   const [saving, setSaving] = useState(false);
   const [form, setForm] = useState(emptyForm);
+  const [departments, setDepartments] = useState<TeamDepartmentOption[]>([]);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [bioEditorOpen, setBioEditorOpen] = useState(false);
+
+  useEffect(() => {
+    const loadDepartments = async () => {
+      try {
+        const response = await api.get<any>('/team-departments');
+        const items = response.data?.items || response.data || [];
+        setDepartments(items.map((item: any) => ({ id: item.id, name: item.name })));
+      } catch {
+        setDepartments([]);
+      }
+    };
+
+    loadDepartments();
+  }, []);
 
   useEffect(() => {
     if (!isNew && id) {
@@ -112,7 +123,7 @@ export default function TeamMemberEditor() {
         imageUrl: member.image_url || member.imageUrl || '',
         email: member.email || '',
         phone: member.phone || '',
-        department: member.department || '',
+        departmentId: member.department_id || member.departmentId || '',
         qualifications: member.qualifications || '',
         yearsExperience: member.years_experience?.toString() || '',
         featured: Boolean(member.featured),
@@ -165,7 +176,7 @@ export default function TeamMemberEditor() {
       imageId: form.imageId || undefined,
       email: form.email || undefined,
       phone: form.phone || undefined,
-      department: form.department || undefined,
+      departmentId: form.departmentId || undefined,
       qualifications: form.qualifications || undefined,
       yearsExperience: form.yearsExperience ? parseInt(form.yearsExperience, 10) : undefined,
       featured: form.featured,
@@ -329,18 +340,31 @@ export default function TeamMemberEditor() {
                     />
                   </div>
                   <div>
-                    <Label htmlFor="department">Department</Label>
+                    <div className="flex items-center justify-between gap-2">
+                      <Label htmlFor="departmentId">Department</Label>
+                      <Link to="/admin/team-departments" className="text-xs text-brand-yellow hover:underline">
+                        Manage departments
+                      </Link>
+                    </div>
                     <select
-                      id="department"
-                      value={form.department}
-                      onChange={(e) => setForm((current) => ({ ...current, department: e.target.value }))}
+                      id="departmentId"
+                      value={form.departmentId}
+                      onChange={(e) => setForm((current) => ({ ...current, departmentId: e.target.value }))}
                       className="mt-1 w-full h-9 rounded-md border border-gray-200 bg-white px-3 text-sm outline-none focus:border-brand-yellow"
                     >
                       <option value="">Select department</option>
                       {departments.map((department) => (
-                        <option key={department} value={department}>{department}</option>
+                        <option key={department.id} value={department.id}>{department.name}</option>
                       ))}
                     </select>
+                    {departments.length === 0 && (
+                      <p className="mt-1 text-xs text-gray-500">
+                        No departments yet.{' '}
+                        <Link to="/admin/team-departments" className="text-brand-yellow hover:underline">
+                          Add one in Taxonomy
+                        </Link>
+                      </p>
+                    )}
                   </div>
                 </div>
                 <button

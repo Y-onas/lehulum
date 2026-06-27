@@ -106,6 +106,11 @@ export function useTeamMembers(publishedOnly = true) {
   return publishedOnly ? data.teamMembers.filter((t) => t.published) : data.teamMembers;
 }
 
+export function useTeamDepartments() {
+  const { data } = useCMS();
+  return data.teamDepartments;
+}
+
 export function useTopics() {
   const { data } = useCMS();
   return data.topics;

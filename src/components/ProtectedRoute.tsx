@@ -1,8 +1,14 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router';
-import { useAuth, useUser } from '@clerk/clerk-react';
-import { adminLoginUrl } from '@/lib/auth';
+import { useAuth, useUser, useClerk } from '@clerk/clerk-react';
+import { adminLoginUrl, adminSignOutRedirectUrl } from '@/lib/auth';
 import { clearStoredAdminAccess } from '@/lib/adminAccess';
+import {
+  clearAdminSession,
+  getAdminSessionStartedAt,
+  isAdminSessionExpired,
+  startAdminSession,
+} from '@/lib/adminSession';
 
 interface ProtectedRouteProps {
   children: React.ReactNode;
@@ -12,6 +18,7 @@ interface ProtectedRouteProps {
 export default function ProtectedRoute({ children, requiredRoles }: ProtectedRouteProps) {
   const { user, isLoaded } = useUser();
   const { getToken } = useAuth();
+  const { signOut } = useClerk();
   const navigate = useNavigate();
   const [isAuthorized, setIsAuthorized] = useState<boolean | null>(null);
   const [error, setError] = useState<string>('');
@@ -22,7 +29,16 @@ export default function ProtectedRoute({ children, requiredRoles }: ProtectedRou
 
       if (!user) {
         console.log('[ProtectedRoute] No user, redirecting to login');
+        clearAdminSession();
         navigate('/admin/login');
+        return;
+      }
+
+      if (getAdminSessionStartedAt() && isAdminSessionExpired()) {
+        console.log('[ProtectedRoute] Admin session expired, signing out');
+        clearAdminSession();
+        clearStoredAdminAccess();
+        await signOut({ redirectUrl: `${adminSignOutRedirectUrl()}?expired=1` });
         return;
       }
 
@@ -74,6 +90,9 @@ export default function ProtectedRoute({ children, requiredRoles }: ProtectedRou
         }
 
         console.log('[ProtectedRoute] ✅ User authorized');
+        if (!getAdminSessionStartedAt()) {
+          startAdminSession();
+        }
         localStorage.setItem('lehulum_admin_access', JSON.stringify(admin));
         window.dispatchEvent(new Event('lehulum-admin-access-updated'));
         setIsAuthorized(true);
@@ -86,7 +105,7 @@ export default function ProtectedRoute({ children, requiredRoles }: ProtectedRou
     }
 
     checkAccess();
-  }, [user, isLoaded, navigate, requiredRoles, getToken]);
+  }, [user, isLoaded, navigate, requiredRoles, getToken, signOut]);
 
   // Loading state
   if (!isLoaded || isAuthorized === null) {

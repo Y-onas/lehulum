@@ -7,6 +7,7 @@ import {
 import Navigation from '@/sections/Navigation';
 import Footer from '@/sections/Footer';
 import { PageContainer } from '@/components/shared/PageHero';
+import AnimatedImpactNumber from '@/components/shared/AnimatedImpactNumber';
 import { useAboutPage, useHomepage, useSiteSettings } from '@/contexts/CMSContext';
 
 export default function AboutPage() {
@@ -84,9 +85,13 @@ export default function AboutPage() {
           <div className="mt-12 rounded-3xl bg-[#050505] text-white px-6 py-8 md:px-10 md:py-10">
             <p className="text-xs uppercase tracking-widest text-white/50 mb-6">{about.impactSectionTitle}</p>
             <div className="grid sm:grid-cols-3 gap-8">
-              {impactStats.map((stat) => (
+              {impactStats.map((stat, index) => (
                 <div key={stat.id}>
-                  <div className="text-3xl md:text-4xl font-bold text-[#F5C400]">{stat.number}</div>
+                  <AnimatedImpactNumber
+                    value={stat.number}
+                    delayMs={index * 100}
+                    className="text-3xl md:text-4xl font-bold text-[#F5C400]"
+                  />
                   <div className="mt-1 font-medium">{stat.label}</div>
                   {stat.description && (
                     <p className="mt-2 text-sm text-white/60 leading-relaxed">{stat.description}</p>

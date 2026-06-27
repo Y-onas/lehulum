@@ -3,17 +3,8 @@ import { ArrowRight } from 'lucide-react';
 import Navigation from '@/sections/Navigation';
 import Footer from '@/sections/Footer';
 import { PageContainer } from '@/components/shared/PageHero';
-import { useTeamMembers } from '@/contexts/CMSContext';
-import type { TeamDepartment, TeamMember } from '@/types/content';
-
-const DEPARTMENTS: TeamDepartment[] = [
-  'ENT Specialists',
-  'Nurses',
-  'Outreach Coordinators',
-  'Media and Storytelling',
-  'Operations',
-  'Advisors',
-];
+import { useTeamDepartments, useTeamMembers } from '@/contexts/CMSContext';
+import type { TeamMember } from '@/types/content';
 
 function TeamMemberCard({ member }: { member: TeamMember }) {
   return (
@@ -33,9 +24,11 @@ function TeamMemberCard({ member }: { member: TeamMember }) {
         </span>
       </div>
       <div className="p-5 text-left">
-        <span className="inline-block px-2.5 py-0.5 rounded-full bg-[#F5C400]/10 text-[#F5C400] text-[11px] font-semibold uppercase tracking-wide mb-3">
-          {member.department}
-        </span>
+        {member.department && (
+          <span className="inline-block px-2.5 py-0.5 rounded-full bg-[#F5C400]/10 text-[#F5C400] text-[11px] font-semibold uppercase tracking-wide mb-3">
+            {member.department}
+          </span>
+        )}
         <h3 className="font-bold text-lg leading-snug group-hover:text-[#F5C400] transition-colors">
           {member.name}
         </h3>
@@ -60,13 +53,22 @@ function MemberGrid({ members }: { members: TeamMember[] }) {
 
 export default function TeamPage() {
   const members = useTeamMembers();
+  const departments = useTeamDepartments();
   const featured = members.filter((m) => m.featured);
-  const departmentsWithMembers = DEPARTMENTS.map((dept) => ({
-    dept,
-    members: members.filter((m) => m.department === dept),
-  })).filter((group) => group.members.length > 0);
 
-  const showGrouped = members.length > 6;
+  const departmentsWithMembers = departments
+    .map((dept) => ({
+      dept,
+      members: members.filter((m) => m.departmentId === dept.id || m.department === dept.name),
+    }))
+    .filter((group) => group.members.length > 0);
+
+  const groupedMemberIds = new Set(
+    departmentsWithMembers.flatMap((group) => group.members.map((member) => member.id)),
+  );
+  const ungroupedMembers = members.filter((member) => !groupedMemberIds.has(member.id));
+
+  const showGrouped = departmentsWithMembers.length > 0 && members.length > 6;
 
   return (
     <>
@@ -79,112 +81,67 @@ export default function TeamPage() {
           alt=""
           className="absolute inset-0 h-full w-full object-cover object-center opacity-55"
         />
-        <div className="absolute inset-0 bg-gradient-to-r from-[#050505]/90 via-[#050505]/50 to-[#050505]/20" />
-        <div className="absolute inset-0 bg-gradient-to-t from-[#050505] via-[#050505]/25 to-[#050505]/35" />
-
-        <div className="relative z-10 w-full section-container pt-28 pb-10 md:pb-12 text-left">
-          <nav aria-label="Breadcrumb" className="mb-5 flex flex-wrap items-center gap-1.5 text-sm text-white/60">
-            <Link to="/" className="hover:text-white transition-colors">Home</Link>
-            <span>/</span>
-            <span className="text-[#F5C400]">Team</span>
-          </nav>
-
-          <div className="max-w-3xl">
-            <div className="section-label text-white/80 mb-4">
-              <span className="dot-indicator" />
-              The People Behind Lehulum
-            </div>
-            <h1 className="text-3xl sm:text-4xl md:text-5xl font-bold text-white leading-tight tracking-tight">
-              Our Team
-            </h1>
-            <p className="mt-4 text-base md:text-lg text-white/75 max-w-2xl leading-relaxed">
-              Clinicians, coordinators, and storytellers working together to bring specialist ENT care
-              to communities across Africa.
-            </p>
+        <div className="absolute inset-0 bg-gradient-to-t from-[#050505] via-[#050505]/60 to-[#050505]/30" />
+        <PageContainer className="relative z-10 pb-12 md:pb-16 pt-28">
+          <div className="section-label text-white">
+            <span className="dot-indicator" />
+            Our Team
           </div>
-        </div>
-
-        {members.length > 0 && (
-          <div className="relative z-10 border-t border-white/10 bg-[#050505]/70 backdrop-blur-md">
-            <div className="section-container py-5 md:py-6">
-              <div className="flex flex-wrap gap-8 text-left">
-                <div>
-                  <div className="text-2xl font-bold text-[#F5C400]">{members.length}</div>
-                  <div className="text-xs text-white/50 uppercase tracking-wide mt-1">Team members</div>
-                </div>
-                <div>
-                  <div className="text-2xl font-bold text-white">{departmentsWithMembers.length}</div>
-                  <div className="text-xs text-white/50 uppercase tracking-wide mt-1">Departments</div>
-                </div>
-                <div>
-                  <div className="text-2xl font-bold text-white">{featured.length}</div>
-                  <div className="text-xs text-white/50 uppercase tracking-wide mt-1">Featured</div>
-                </div>
-              </div>
-            </div>
-          </div>
-        )}
+          <h1 className="text-4xl md:text-5xl font-bold text-white mt-4 max-w-2xl">
+            Specialists, nurses, and coordinators behind every outreach mission
+          </h1>
+          <p className="text-white/70 mt-4 max-w-xl text-lg">
+            Meet the clinicians and field teams bringing specialist ENT care to communities across Africa.
+          </p>
+        </PageContainer>
       </section>
 
-      <PageContainer className="relative z-0">
-        {members.length === 0 ? (
-          <div className="text-center py-16 text-[#333333]">
-            <p className="text-lg">Team profiles will appear here soon.</p>
-          </div>
-        ) : showGrouped ? (
-          departmentsWithMembers.map(({ dept, members: deptMembers }) => (
-            <section key={dept} className="mb-16 md:mb-20 last:mb-0">
-              <div className="text-center max-w-2xl mx-auto mb-10">
-                <h2 className="text-h3">{dept}</h2>
-                <p className="text-body mt-2 text-sm">
-                  {deptMembers.length} {deptMembers.length === 1 ? 'member' : 'members'}
-                </p>
-              </div>
-              <MemberGrid members={deptMembers} />
-            </section>
-          ))
-        ) : (
-          <>
-            {featured.length > 0 && featured.length < members.length && (
-              <section className="mb-16 md:mb-20">
-                <div className="text-center max-w-2xl mx-auto mb-10">
-                  <div className="section-label justify-center mb-3">
-                    <span className="dot-indicator" />
-                    Leadership
-                  </div>
-                  <h2 className="text-h2">Featured profiles</h2>
-                </div>
-                <MemberGrid members={featured} />
-              </section>
-            )}
-
-            <section>
-              <div className="text-center max-w-2xl mx-auto mb-10 md:mb-12">
-                <div className="section-label justify-center mb-3">
+      <section className="py-16 md:py-24 bg-white">
+        <PageContainer>
+          {featured.length > 0 && (
+            <div className="mb-16 md:mb-20">
+              <div className="text-center mb-10">
+                <div className="section-label justify-center">
                   <span className="dot-indicator" />
-                  Our People
+                  Leadership
                 </div>
+                <h2 className="text-h2 mt-3">Featured team members</h2>
+              </div>
+              <MemberGrid members={featured} />
+            </div>
+          )}
+
+          {showGrouped ? (
+            departmentsWithMembers.map(({ dept, members: deptMembers }) => (
+              <div key={dept.id} className="mb-16 md:mb-20 last:mb-0">
+                <div className="text-center mb-10">
+                  <h2 className="text-h2">{dept.name}</h2>
+                  {dept.description && (
+                    <p className="text-body max-w-lg mx-auto mt-3">{dept.description}</p>
+                  )}
+                </div>
+                <MemberGrid members={deptMembers} />
+              </div>
+            ))
+          ) : (
+            <div>
+              <div className="text-center mb-10">
                 <h2 className="text-h2">Meet the team</h2>
-                <p className="text-body mt-3">
-                  Every outreach mission is powered by specialists and coordinators committed to
-                  dignified, community-rooted care.
-                </p>
               </div>
               <MemberGrid members={members} />
-            </section>
-          </>
-        )}
+            </div>
+          )}
 
-        <div className="mt-16 md:mt-20 text-center">
-          <p className="text-body mb-6 max-w-lg mx-auto">
-            Want to join our mission or partner with our clinical network?
-          </p>
-          <Link to="/contact" className="btn-primary inline-flex">
-            Get in touch
-            <ArrowRight className="arrow-icon" size={18} />
-          </Link>
-        </div>
-      </PageContainer>
+          {ungroupedMembers.length > 0 && showGrouped && (
+            <div className="mt-16 md:mt-20">
+              <div className="text-center mb-10">
+                <h2 className="text-h2">Other team members</h2>
+              </div>
+              <MemberGrid members={ungroupedMembers} />
+            </div>
+          )}
+        </PageContainer>
+      </section>
 
       <Footer />
     </>

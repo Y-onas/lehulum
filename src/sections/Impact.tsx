@@ -39,11 +39,15 @@ export default function Impact() {
           getKey={(stat) => stat.id}
           desktopRef={cardsRef}
           mobileItemClassName="w-[calc(100vw-3rem)] max-w-[340px]"
-          renderItem={(stat) => (
+          renderItem={(stat, index) => (
             <div className="impact-card image-card h-[400px] md:h-[450px]">
               <OptimizedImage src={stat.image} alt={stat.label} width={800} className="w-full h-full object-cover" />
               <div className="image-card-content text-white">
-                <AnimatedImpactNumber value={stat.number} className="text-5xl md:text-6xl font-bold mb-2" />
+                <AnimatedImpactNumber
+                  value={stat.number}
+                  delayMs={200 + index * 120}
+                  className="text-5xl md:text-6xl font-bold mb-2"
+                />
                 <div className="text-lg font-semibold mb-1">{stat.label}</div>
                 <div className="text-sm text-white/70">{stat.description}</div>
               </div>

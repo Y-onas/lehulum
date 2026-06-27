@@ -7,6 +7,8 @@ import {
   adminLoginUrl,
   adminSignOutRedirectUrl,
 } from '@/lib/auth';
+import { clearAdminSession } from '@/lib/adminSession';
+import { getAdminSessionHours } from '@/lib/adminSession';
 import OptimizedImage from '@/components/shared/OptimizedImage';
 
 function GoogleIcon() {
@@ -41,26 +43,28 @@ export default function AdminLoginCustom() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const forceLogout = searchParams.get('force_logout') === 'true';
+  const sessionExpired = searchParams.get('expired') === '1';
   const isLoaded = signInLoaded && userLoaded;
 
   useEffect(() => {
     if (!isLoaded) return;
 
-    if (forceLogout && isSignedIn) {
-      void signOut({ redirectUrl: adminSignOutRedirectUrl() });
+    if ((forceLogout || sessionExpired) && isSignedIn) {
+      clearAdminSession();
+      void signOut({ redirectUrl: `${adminSignOutRedirectUrl()}?${sessionExpired ? 'expired=1' : 'force_logout=true'}` });
       return;
     }
 
     if (forceLogout && !isSignedIn) {
       navigate(ADMIN_LOGIN_PATH, { replace: true });
     }
-  }, [forceLogout, isSignedIn, isLoaded, signOut, navigate]);
+  }, [forceLogout, sessionExpired, isSignedIn, isLoaded, signOut, navigate]);
 
   useEffect(() => {
-    if (isLoaded && isSignedIn && !forceLogout) {
+    if (isLoaded && isSignedIn && !forceLogout && !sessionExpired) {
       navigate('/admin');
     }
-  }, [isSignedIn, isLoaded, forceLogout, navigate]);
+  }, [isSignedIn, isLoaded, forceLogout, sessionExpired, navigate]);
 
   const handleGoogleSignIn = async () => {
     if (!signInLoaded || !signIn) return;
@@ -80,7 +84,7 @@ export default function AdminLoginCustom() {
     }
   };
 
-  if (forceLogout && (!isLoaded || isSignedIn)) {
+  if ((forceLogout || sessionExpired) && (!isLoaded || isSignedIn)) {
     return (
       <div className="min-h-screen bg-gray-50 flex items-center justify-center">
         <div className="text-center">
@@ -132,6 +136,11 @@ export default function AdminLoginCustom() {
         <div className="w-full max-w-md">
           <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-8">
             <h2 className="text-2xl font-bold text-gray-900 mb-2">Sign in to Lehulum Admin</h2>
+            {sessionExpired && (
+              <p className="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+                Your admin session expired after {getAdminSessionHours()} hours. Please sign in again.
+              </p>
+            )}
             <p className="text-gray-600 text-sm mb-8">
               Use the Google account for the email your super admin granted access to.
             </p>

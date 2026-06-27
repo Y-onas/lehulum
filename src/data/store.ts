@@ -7,6 +7,7 @@ import type {
   DonationPackage,
   Video,
   TeamMember,
+  TeamDepartment,
   Location,
   Topic,
   HomepageConfig,
@@ -18,7 +19,7 @@ import { mapSectionPost } from '@/lib/sectionPostMapper';
 import { mergeAboutPageConfig } from '@/lib/aboutPageDefaults';
 
 const STORAGE_KEY = 'lehulum_cms_data';
-const STORAGE_VERSION = '3.3'; // About page CMS config
+const STORAGE_VERSION = '3.4'; // Home hero image update
 const VERSION_KEY = 'lehulum_cms_version';
 const API_BASE = import.meta.env.VITE_API_URL || '/api';
 
@@ -185,6 +186,16 @@ function splitQualifications(value: unknown): string[] {
   return [];
 }
 
+function mapTeamDepartment(department: any): TeamDepartment {
+  return {
+    id: department.id,
+    name: department.name,
+    slug: department.slug,
+    description: department.description || undefined,
+    sortOrder: department.sort_order ?? department.sortOrder ?? 0,
+  };
+}
+
 function mapTeamMember(member: any): TeamMember {
   const image = member.image_url || member.image || '/images/about-clinic.png';
   const socialLinks = Array.isArray(member.social_links)
@@ -201,7 +212,8 @@ function mapTeamMember(member: any): TeamMember {
     image,
     email: member.email || undefined,
     phone: member.phone || undefined,
-    department: member.department || 'Operations',
+    department: member.department || '',
+    departmentId: member.department_id || member.departmentId || undefined,
     qualifications: splitQualifications(member.qualifications),
     yearsExperience: member.years_experience || member.yearsExperience || 0,
     socialLinks,
@@ -380,6 +392,7 @@ export class ContentStore {
         researchRes,
         worksRes,
         teamRes,
+        teamDepartmentsRes,
         videosRes,
         topicsRes,
         locationsRes,
@@ -393,6 +406,7 @@ export class ContentStore {
         publicAPI.getResearchPosts({ page: 1, limit: 100 }),
         publicAPI.getWorks(),
         publicAPI.getTeam(),
+        publicAPI.getTeamDepartments(),
         publicAPI.getVideos(),
         publicAPI.getTopics(),
         publicAPI.getLocations(),
@@ -406,6 +420,7 @@ export class ContentStore {
       const researchItems = responseItems(researchRes);
       const works = responseItems(worksRes);
       const teamMembers = responseItems(teamRes);
+      const teamDepartments = responseItems(teamDepartmentsRes);
       const videos = responseItems(videosRes);
       const topics = responseItems(topicsRes);
       const locations = responseItems(locationsRes);
@@ -488,6 +503,7 @@ export class ContentStore {
         researchPosts,
         works: works.map(mapWork),
         teamMembers: teamMembers.map(mapTeamMember),
+        teamDepartments: teamDepartments.map(mapTeamDepartment),
         videos: videos.map((v: any) => ({
           id: v.id,
           title: v.title || '',

@@ -1,3 +1,5 @@
+import { clearAdminSession } from '@/lib/adminSession';
+
 export interface AdminAccess {
   id: string;
   email: string;
@@ -25,6 +27,7 @@ export function getStoredAdminAccess(): AdminAccess | null {
 export function clearStoredAdminAccess() {
   if (typeof window === 'undefined') return;
   localStorage.removeItem(STORAGE_KEY);
+  clearAdminSession();
 }
 
 export function hasAdminPermission(

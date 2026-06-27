@@ -198,13 +198,13 @@ export interface Video extends BaseContent {
   consentConfirmed: boolean;
 }
 
-export type TeamDepartment =
-  | 'ENT Specialists'
-  | 'Nurses'
-  | 'Outreach Coordinators'
-  | 'Media and Storytelling'
-  | 'Operations'
-  | 'Advisors';
+export interface TeamDepartment {
+  id: string;
+  name: string;
+  slug: string;
+  description?: string;
+  sortOrder: number;
+}
 
 export interface TeamMember extends BaseContent {
   name: string;
@@ -217,7 +217,8 @@ export interface TeamMember extends BaseContent {
   socialLinks: Record<string, string>;
   qualifications: string[];
   yearsExperience: number;
-  department: TeamDepartment;
+  department: string;
+  departmentId?: string;
 }
 
 export interface ImpactStat {
@@ -361,6 +362,7 @@ export interface CMSData {
   donationPackages: DonationPackage[];
   videos: Video[];
   teamMembers: TeamMember[];
+  teamDepartments: TeamDepartment[];
   locations: Location[];
   topics: Topic[];
   homepage: HomepageConfig;
@@ -375,5 +377,6 @@ export type ContentCollectionKey =
   | 'donationPackages'
   | 'videos'
   | 'teamMembers'
+  | 'teamDepartments'
   | 'locations'
   | 'topics';

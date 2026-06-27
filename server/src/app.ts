@@ -14,6 +14,7 @@ import campaignsRoutes from './modules/campaigns/campaigns.routes.js';
 import worksRoutes from './modules/works/works.routes.js';
 import donationPackagesRoutes from './modules/donation-packages/donation-packages.routes.js';
 import teamRoutes from './modules/team/team.routes.js';
+import teamDepartmentsRoutes from './modules/team-departments/team-departments.routes.js';
 import contactRoutes from './modules/contact/contact.routes.js';
 import outreachRoutes from './modules/outreach-requests/outreach-requests.routes.js';
 import siteSettingsRoutes from './modules/site-settings/site-settings.routes.js';
@@ -52,6 +53,7 @@ export function createApp() {
   app.use('/api/works', worksRoutes);
   app.use('/api/donation-packages', donationPackagesRoutes);
   app.use('/api/team', teamRoutes);
+  app.use('/api/team-departments', teamDepartmentsRoutes);
   app.use('/api/contact', contactRoutes);
   app.use('/api/outreach-requests', outreachRoutes);
   app.use('/api/site-settings', siteSettingsRoutes);

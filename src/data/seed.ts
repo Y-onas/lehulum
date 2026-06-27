@@ -428,7 +428,7 @@ export const seedData: CMSData = {
   homepage: {
     heroHeadline: 'Access to Excellence for Every Community',
     heroSubtitle: 'African for African — your support powers life-changing outreach, screening, consultations, and specialist care in underserved communities.',
-    heroImage: '/images/Dawn at the Sub-Saharan Outpost Setting Up the ENT Camp.png',
+    heroImage: '/images/hero image second choice.png',
     heroCaption: 'African for African',
     primaryCtaLabel: 'Support Our Mission',
     primaryCtaLink: '/donate',

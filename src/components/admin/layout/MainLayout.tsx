@@ -71,6 +71,7 @@ const navSections: NavSection[] = [
     items: [
       { label: 'Story Types', path: '/admin/story-types', icon: <Shapes size={18} />, permissions: ['stories.update'] },
       { label: 'Topics', path: '/admin/topics', icon: <Tag size={18} />, permissions: ['topics:manage'] },
+      { label: 'Team Departments', path: '/admin/team-departments', icon: <Users size={18} />, permissions: ['team_departments:manage'] },
       { label: 'Locations', path: '/admin/locations', icon: <MapPin size={18} />, permissions: ['locations:manage'] },
       { label: 'Categories', path: '/admin/categories', icon: <FolderTree size={18} />, permissions: ['topics:manage'] },
     ],

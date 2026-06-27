@@ -97,6 +97,10 @@ class PublicAPI {
     return this.request<{ data: any[] }>('/team');
   }
 
+  async getTeamDepartments() {
+    return this.request<{ data: { items: any[] } }>('/team-departments');
+  }
+
   async getTeamMember(id: string) {
     return this.request<{ data: any }>(`/team/${id}`);
   }

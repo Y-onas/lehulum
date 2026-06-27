@@ -57,7 +57,7 @@ export const DEFAULT_FAQ_ITEMS: FaqItem[] = [
   },
 ];
 
-const HERO_IMAGE = '/images/Dawn at the Sub-Saharan Outpost Setting Up the ENT Camp.png';
+const HERO_IMAGE = '/images/hero image second choice.png';
 const ABOUT_IMAGE = '/images/hero_about_new.png';
 const CTA_IMAGE = '/images/cta-left.jpg';
 

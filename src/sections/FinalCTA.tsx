@@ -5,6 +5,7 @@ import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { useHomepage } from '@/contexts/CMSContext';
 import OptimizedImage from '@/components/shared/OptimizedImage';
+import AnimatedImpactNumber from '@/components/shared/AnimatedImpactNumber';
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -76,7 +77,11 @@ export default function FinalCTA() {
             <div className="col-span-2 bg-[#050505] rounded-3xl p-6 md:p-8 flex flex-col justify-between h-[200px] md:h-[230px]">
               <p className="text-white/70 text-sm">{hp.donationCtaBody}</p>
               <div>
-                <div className="text-[#F5C400] text-4xl md:text-5xl font-bold mb-1">{primaryStat?.number ?? '1,200+'}</div>
+                <AnimatedImpactNumber
+                  value={primaryStat?.number ?? '1,200+'}
+                  delayMs={250}
+                  className="text-[#F5C400] text-4xl md:text-5xl font-bold mb-1"
+                />
                 <div className="text-white/50 text-sm mb-4">{primaryStat?.label ?? 'Patients Screened'}</div>
                 <Link to="/donate" className="btn-primary w-full md:w-auto inline-flex">
                   Donate Now

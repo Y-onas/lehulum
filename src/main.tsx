@@ -53,6 +53,7 @@ import TeamMembers from './pages/admin/TeamMembers.tsx';
 import TeamMemberEditor from './pages/admin/TeamMemberEditor.tsx';
 import AdminUsers from './pages/admin/AdminUsers.tsx';
 import Topics from './pages/admin/Topics.tsx';
+import TeamDepartments from './pages/admin/TeamDepartments.tsx';
 import Locations from './pages/admin/Locations.tsx';
 import Categories from './pages/admin/Categories.tsx';
 import DonationPackages from './pages/admin/DonationPackages.tsx';
@@ -172,6 +173,7 @@ createRoot(document.getElementById('root')!).render(
               
               {/* Taxonomy */}
               <Route path="topics" element={<Topics />} />
+              <Route path="team-departments" element={<TeamDepartments />} />
               <Route path="locations" element={<Locations />} />
               <Route path="categories" element={<Categories />} />
               

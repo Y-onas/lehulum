@@ -22,6 +22,7 @@ const createTeamMemberSchema = z.object({
   email: z.string().email().optional(),
   phone: z.string().max(50).optional(),
   department: z.string().max(100).optional(),
+  departmentId: z.string().max(50).optional(),
   qualifications: z.string().optional(),
   yearsExperience: z.number().int().min(0).optional(),
   featured: z.boolean().optional(),

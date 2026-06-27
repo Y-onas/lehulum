@@ -95,6 +95,7 @@ export async function seedRolesAndPermissions() {
     // Taxonomy
     { id: 'locations:manage', name: 'Manage locations', group: 'Taxonomy' },
     { id: 'topics:manage', name: 'Manage topics', group: 'Taxonomy' },
+    { id: 'team_departments:manage', name: 'Manage team departments', group: 'Taxonomy' },
     
     // Contact
     { id: 'contact:view', name: 'View contact submissions', group: 'Contact' },
@@ -139,7 +140,7 @@ export async function seedRolesAndPermissions() {
       'research:read', 'research:create', 'research:update', 'research:delete',
       'media:upload', 'media:update', 'videos:create', 'videos:update',
       'works:create', 'works:update', 'reports:create', 'reports:update',
-      'team:create', 'team:update', 'locations:manage', 'topics:manage',
+      'team:create', 'team:update', 'locations:manage', 'topics:manage', 'team_departments:manage',
     ],
     medical_reviewer: [
       'articles:update', 'articles:review', 'articles:publish',
