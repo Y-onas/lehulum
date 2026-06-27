@@ -1,4 +1,4 @@
-import type { Article, FaqItem, HomepageConfig, ImpactStat, SiteSettings, Work } from '@/types/content';
+import type { Article, FaqItem, HomepageConfig, ImpactStat, Partner, SiteSettings, Work } from '@/types/content';
 
 export const DEFAULT_IMPACT_STATS: ImpactStat[] = [
   {
@@ -55,6 +55,15 @@ export const DEFAULT_FAQ_ITEMS: FaqItem[] = [
     answer:
       'Yes. Every mission partners with local health facilities and regional health bureaus for sustainability and referral pathways.',
   },
+];
+
+export const DEFAULT_PARTNERS: Partner[] = [
+  { id: 'p1', name: 'Sunrise Africa' },
+  { id: 'p2', name: 'Mezantip University' },
+  { id: 'p3', name: 'Arba Minch University' },
+  { id: 'p4', name: 'Nekemte' },
+  { id: 'p5', name: 'Shashemene' },
+  { id: 'p6', name: 'MTU University' },
 ];
 
 const HERO_IMAGE = '/images/hero image second choice.png';
@@ -218,6 +227,6 @@ export function resolveHomepage(
       'Every donation funds real ENT care — consultations, medicine, hearing tests, and outreach days in communities that need it most.',
     donationCtaImage: homepage.donationCtaImage || CTA_IMAGE,
     faqItems: homepage.faqItems.length > 0 ? homepage.faqItems : DEFAULT_FAQ_ITEMS,
-    partners: homepage.partners,
+    partners: homepage.partners.length > 0 ? homepage.partners : DEFAULT_PARTNERS,
   };
 }

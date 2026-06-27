@@ -77,9 +77,10 @@ export default function Footer() {
           </div>
         </div>
 
-        <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 pt-8 border-t border-white/10">
-          <p className="text-white/40 text-sm">© {new Date().getFullYear()} {settings.orgName}. All rights reserved.</p>
-          <Link to="/admin" className="text-white/30 text-xs hover:text-white/60">Admin</Link>
+        <div className="pt-8 border-t border-white/10">
+          <p className="text-white/40 text-sm">
+            © {new Date().getFullYear()} {settings.orgName}. All rights reserved.
+          </p>
         </div>
       </div>
 

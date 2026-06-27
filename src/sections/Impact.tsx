@@ -25,7 +25,7 @@ export default function Impact() {
   }, []);
 
   return (
-    <section ref={sectionRef} className="py-24 md:py-32 bg-[#F4F4F2]">
+    <section ref={sectionRef} className="py-24 md:py-32 bg-white">
       <div className="section-container">
         <div className="impact-heading flex flex-col md:flex-row md:items-end md:justify-between gap-6 mb-12">
           <div>

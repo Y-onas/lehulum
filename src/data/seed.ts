@@ -462,10 +462,12 @@ export const seedData: CMSData = {
       { id: 'f8', question: 'Are donations tax-deductible?', answer: 'For eligible jurisdictions, we provide official receipts where supported. International donors should consult their local tax authority. We maintain full financial transparency and donor reporting.' },
     ],
     partners: [
-      { id: 'p1', name: 'Hawassa University Hospital' },
-      { id: 'p2', name: 'Bahir Dar Referral Hospital' },
-      { id: 'p3', name: 'Jimma University Medical Center' },
-      { id: 'p4', name: 'Sidama Health Bureau' },
+      { id: 'p1', name: 'Sunrise Africa' },
+      { id: 'p2', name: 'Mezantip University' },
+      { id: 'p3', name: 'Arba Minch University' },
+      { id: 'p4', name: 'Nekemte' },
+      { id: 'p5', name: 'Shashemene' },
+      { id: 'p6', name: 'MTU University' },
     ],
   },
 
