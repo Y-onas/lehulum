@@ -5,6 +5,7 @@ import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { useCMS } from '@/contexts/CMSContext';
 import OptimizedImage from '@/components/shared/OptimizedImage';
+import MobileSnapRail from '@/components/shared/MobileSnapRail';
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -42,12 +43,15 @@ export default function Causes() {
           </div>
           <p className="text-white/60 max-w-sm text-lg">Support hearing aid drives, mobile clinics, and pediatric screening across African communities.</p>
         </div>
-        <div ref={cardsRef} className="grid md:grid-cols-3 gap-6">
-          {campaigns.length > 0 ? (
-            campaigns.map((cause) => (
-              <div key={cause.id} className="cause-card bg-[#141414] rounded-3xl overflow-hidden border border-white/10">
+        {campaigns.length > 0 ? (
+          <MobileSnapRail
+            items={campaigns}
+            getKey={(cause) => cause.id}
+            desktopRef={cardsRef}
+            renderItem={(cause) => (
+              <div className="cause-card bg-[#141414] rounded-3xl overflow-hidden border border-white/10 h-full">
                 <div className="h-48 overflow-hidden">
-                  <OptimizedImage src={cause.heroImage} alt={cause.title} width={800} className="w-full h-full object-cover hover:scale-105 transition-transform duration-500" />
+                  <OptimizedImage src={cause.heroImage} alt={cause.title} width={800} className="w-full h-full object-cover md:hover:scale-105 transition-transform duration-500" />
                 </div>
                 <div className="p-6 text-white">
                   <h3 className="text-h3 mb-4 leading-snug">{cause.title}</h3>
@@ -66,13 +70,15 @@ export default function Causes() {
                   </Link>
                 </div>
               </div>
-            ))
-          ) : (
-            <div className="md:col-span-3 rounded-2xl border border-white/10 bg-[#141414] p-8 text-center text-white/70">
-              No active campaigns yet. Create and activate campaigns from the admin dashboard.
-            </div>
-          )}
-        </div>
+            )}
+            desktopClassName="hidden md:grid md:grid-cols-3 gap-6"
+            dotsTheme="dark"
+          />
+        ) : (
+          <div className="rounded-2xl border border-white/10 bg-[#141414] p-8 text-center text-white/70">
+            No active campaigns yet. Create and activate campaigns from the admin dashboard.
+          </div>
+        )}
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between mt-12 pt-8 border-t border-white/10">
           <p className="text-white/50 text-sm max-w-sm mb-4 sm:mb-0">Every campaign funds real ENT outreach in communities across Africa.</p>
           <Link to="/campaigns" className="text-[#F5C400] font-medium flex items-center gap-2 hover:gap-3 transition-all">

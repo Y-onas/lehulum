@@ -5,6 +5,7 @@ import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { useCMS } from '@/contexts/CMSContext';
 import ArticleCard from '@/components/shared/ArticleCard';
+import MobileSnapRail from '@/components/shared/MobileSnapRail';
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -33,6 +34,8 @@ export default function Blogs() {
     configuredStories.length > 0
       ? configuredStories
       : publishedArticles.filter((a) => a.id !== highlight?.id).slice(0, 3);
+
+  const gridStories = stories.filter((s) => s.id !== highlight?.id);
 
   const sectionRef = useRef<HTMLElement>(null);
   const cardsRef = useRef<HTMLDivElement>(null);
@@ -63,12 +66,14 @@ export default function Blogs() {
             <ArticleCard article={highlight} featured />
           </div>
         )}
-        <div ref={cardsRef} className="grid md:grid-cols-3 gap-6">
-          {stories.filter((s) => s.id !== highlight?.id).map((blog) => (
+        <MobileSnapRail
+          items={gridStories}
+          getKey={(blog) => blog.id}
+          desktopRef={cardsRef}
+          renderItem={(blog) => (
             <Link
-              key={blog.id}
               to={`/stories/${blog.slug}`}
-              className="blog-card group block bg-white rounded-3xl border border-black/5 shadow-sm p-3 transition-shadow hover:shadow-lg"
+              className="blog-card group block bg-white rounded-3xl border border-black/5 shadow-sm p-3 transition-shadow hover:shadow-lg h-full"
             >
               <div className="rounded-2xl overflow-hidden">
                 <img
@@ -85,8 +90,9 @@ export default function Blogs() {
                 <p className="mt-3 text-sm text-[#333333]">{formatStoryDate(blog.publishDate)}</p>
               </div>
             </Link>
-          ))}
-        </div>
+          )}
+          desktopClassName="hidden md:grid md:grid-cols-3 gap-6"
+        />
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between mt-12 pt-8 border-t border-black/10">
           <p className="text-[#333333] text-sm max-w-sm mb-4 sm:mb-0">Discover stories from the field and the lives changed by specialist care.</p>
           <Link to="/stories" className="text-[#F5C400] font-medium flex items-center gap-2 hover:gap-3 transition-all">

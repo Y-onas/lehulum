@@ -3,6 +3,8 @@ import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { useHomepage } from '@/contexts/CMSContext';
 import OptimizedImage from '@/components/shared/OptimizedImage';
+import AnimatedImpactNumber from '@/components/shared/AnimatedImpactNumber';
+import MobileSnapRail from '@/components/shared/MobileSnapRail';
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -32,18 +34,23 @@ export default function Impact() {
           </div>
           <p className="text-body max-w-sm">Screening patients, reaching towns, and connecting communities to specialist ENT care.</p>
         </div>
-        <div ref={cardsRef} className="grid md:grid-cols-3 gap-6">
-          {hp.impactStats.map((stat) => (
-            <div key={stat.id} className="impact-card image-card h-[400px] md:h-[450px]">
+        <MobileSnapRail
+          items={hp.impactStats}
+          getKey={(stat) => stat.id}
+          desktopRef={cardsRef}
+          mobileItemClassName="w-[calc(100vw-3rem)] max-w-[340px]"
+          renderItem={(stat) => (
+            <div className="impact-card image-card h-[400px] md:h-[450px]">
               <OptimizedImage src={stat.image} alt={stat.label} width={800} className="w-full h-full object-cover" />
               <div className="image-card-content text-white">
-                <div className="text-5xl md:text-6xl font-bold mb-2">{stat.number}</div>
+                <AnimatedImpactNumber value={stat.number} className="text-5xl md:text-6xl font-bold mb-2" />
                 <div className="text-lg font-semibold mb-1">{stat.label}</div>
                 <div className="text-sm text-white/70">{stat.description}</div>
               </div>
             </div>
-          ))}
-        </div>
+          )}
+          desktopClassName="hidden md:grid md:grid-cols-3 gap-6"
+        />
       </div>
     </section>
   );

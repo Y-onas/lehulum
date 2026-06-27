@@ -21,24 +21,45 @@ gsap.registerPlugin(ScrollTrigger);
 
 export default function App() {
   useEffect(() => {
-    // Initialize Lenis smooth scroll
-    const lenis = new Lenis({
-      lerp: 0.15,
-      smoothWheel: true,
-    });
+    const desktopMq = window.matchMedia('(min-width: 768px)');
+    let lenis: Lenis | null = null;
 
-    // Connect Lenis to GSAP ScrollTrigger
-    lenis.on('scroll', ScrollTrigger.update);
+    const connectLenis = () => {
+      if (!desktopMq.matches || lenis) return;
 
-    gsap.ticker.add((time) => {
-      lenis.raf(time * 1000);
-    });
+      lenis = new Lenis({
+        lerp: 0.15,
+        smoothWheel: true,
+      });
 
-    gsap.ticker.lagSmoothing(0);
+      lenis.on('scroll', ScrollTrigger.update);
+
+      gsap.ticker.add((time) => {
+        lenis?.raf(time * 1000);
+      });
+
+      gsap.ticker.lagSmoothing(0);
+    };
+
+    const disconnectLenis = () => {
+      if (!lenis) return;
+      gsap.ticker.remove(lenis.raf);
+      lenis.destroy();
+      lenis = null;
+      ScrollTrigger.refresh();
+    };
+
+    const onBreakpointChange = () => {
+      if (desktopMq.matches) connectLenis();
+      else disconnectLenis();
+    };
+
+    onBreakpointChange();
+    desktopMq.addEventListener('change', onBreakpointChange);
 
     return () => {
-      lenis.destroy();
-      gsap.ticker.remove(lenis.raf);
+      desktopMq.removeEventListener('change', onBreakpointChange);
+      disconnectLenis();
     };
   }, []);
 

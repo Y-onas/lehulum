@@ -20,14 +20,6 @@ export default function Hero() {
         ease: 'power2.out',
         delay: 0.15,
       });
-      gsap.from('.hero-stat', {
-        y: 16,
-        opacity: 0,
-        duration: 0.6,
-        stagger: 0.08,
-        ease: 'power2.out',
-        delay: 0.55,
-      });
     }, sectionRef);
     return () => ctx.revert();
   }, []);
@@ -89,28 +81,6 @@ export default function Hero() {
           </div>
         </div>
       </div>
-
-      {hp.impactStats.length > 0 && (
-        <div className="relative z-10 border-t border-white/10 bg-[#050505]/60 backdrop-blur-md">
-          <div className="section-container py-6 md:py-8">
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 md:gap-8">
-              {hp.impactStats.slice(0, 3).map((stat) => (
-                <div key={stat.id} className="hero-stat flex sm:flex-col items-center sm:items-start gap-3 sm:gap-1 text-center sm:text-left">
-                  <div className="text-2xl md:text-3xl font-bold text-[#F5C400] shrink-0">
-                    {stat.number}
-                  </div>
-                  <div>
-                    <div className="text-sm md:text-base font-semibold text-white">{stat.label}</div>
-                    <div className="text-xs text-white/50 mt-0.5 hidden md:block line-clamp-1">
-                      {stat.description}
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-      )}
     </section>
   );
 }

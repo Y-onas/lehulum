@@ -5,8 +5,46 @@ import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { useCMS } from '@/contexts/CMSContext';
 import OptimizedImage from '@/components/shared/OptimizedImage';
+import MobileSnapRail from '@/components/shared/MobileSnapRail';
+import type { Work } from '@/types/content';
 
 gsap.registerPlugin(ScrollTrigger);
+
+function ProgramCard({ program, highlighted = false }: { program: Work; highlighted?: boolean }) {
+  return (
+    <div
+      className={`program-card rounded-3xl p-6 shadow-sm transition-all duration-300 h-full flex flex-col ${
+        highlighted ? 'bg-white ring-1 ring-[#F5C400]/30' : 'bg-white'
+      }`}
+    >
+      <div className="mb-4 rounded-2xl overflow-hidden h-52 shrink-0">
+        <OptimizedImage src={program.heroImage} alt={program.title} width={800} className="w-full h-full object-cover" />
+      </div>
+      <span className="inline-block w-fit px-3 py-1 bg-[#F5C400]/10 text-[#F5C400] text-sm font-medium rounded-full mb-4">
+        {program.projectType}
+      </span>
+      <h3 className="text-h3 mb-3">{program.title}</h3>
+      <p className="text-body mb-2">{program.town}, {program.region}</p>
+      <p className="text-body mb-6 flex-1">{program.summary}</p>
+      <div className="flex justify-between mb-6 text-sm">
+        <div>
+          <div className="text-[#333333]">Screened</div>
+          <div className="font-semibold">{program.patientsScreened}</div>
+        </div>
+        <div className="text-right">
+          <div className="text-[#333333]">Consultations</div>
+          <div className="font-semibold">{program.consultationsCompleted}</div>
+        </div>
+      </div>
+      <Link
+        to={`/our-work/${program.slug}`}
+        className="btn-outline border-black text-black hover:bg-black hover:text-white transition-colors inline-flex w-fit"
+      >
+        Learn More <ArrowRight className="arrow-icon" size={16} />
+      </Link>
+    </div>
+  );
+}
 
 export default function Programs() {
   const { data } = useCMS();
@@ -113,8 +151,16 @@ export default function Programs() {
           </div>
           <p className="text-body max-w-sm">Mobile clinics, screening missions, and surgical camps across African communities.</p>
         </div>
-        <div ref={desktopFrameRef} className="grid md:grid-cols-2 gap-8 md:gap-10">
-          <div className="hidden md:block">
+        <MobileSnapRail
+          items={programs}
+          getKey={(program) => program.id}
+          renderItem={(program) => <ProgramCard program={program} />}
+          desktopClassName="hidden"
+          mobileItemClassName="w-[calc(100vw-3rem)] max-w-[380px]"
+        />
+
+        <div ref={desktopFrameRef} className="hidden md:grid md:grid-cols-2 gap-8 md:gap-10">
+          <div>
             <div className="h-[calc(100vh-200px)] rounded-3xl overflow-hidden bg-white">
               <OptimizedImage
                 key={activeProgram.id}
@@ -126,7 +172,7 @@ export default function Programs() {
               />
             </div>
           </div>
-          <div className="hidden md:block">
+          <div>
             <div className="h-[calc(100vh-200px)] overflow-hidden rounded-3xl">
               <div ref={desktopTrackRef}>
                 {programs.map((program, index) => (
@@ -153,33 +199,6 @@ export default function Programs() {
                 ))}
               </div>
             </div>
-          </div>
-          <div className="flex flex-col gap-6 md:hidden">
-            {programs.map((program, index) => (
-              <div
-                key={program.id}
-                className={`program-card rounded-3xl p-6 shadow-sm transition-all duration-300 ${
-                  activeIndex === index
-                    ? 'bg-white ring-1 ring-[#F5C400]/30 opacity-100'
-                    : 'bg-white/90 opacity-100'
-                }`}
-              >
-                <div className="mb-4 rounded-2xl overflow-hidden h-48">
-                  <OptimizedImage src={program.heroImage} alt={program.title} width={800} className="w-full h-full object-cover" />
-                </div>
-                <span className="inline-block px-3 py-1 bg-[#F5C400]/10 text-[#F5C400] text-sm font-medium rounded-full mb-4">{program.projectType}</span>
-                <h3 className="text-h3 mb-3">{program.title}</h3>
-                <p className="text-body mb-2">{program.town}, {program.region}</p>
-                <p className="text-body mb-6">{program.summary}</p>
-                <div className="flex justify-between mb-6 text-sm">
-                  <div><div className="text-[#333333]">Screened</div><div className="font-semibold">{program.patientsScreened}</div></div>
-                  <div className="text-right"><div className="text-[#333333]">Consultations</div><div className="font-semibold">{program.consultationsCompleted}</div></div>
-                </div>
-                <Link to={`/our-work/${program.slug}`} className="btn-outline border-black text-black hover:bg-black hover:text-white transition-colors inline-flex">
-                  Learn More <ArrowRight className="arrow-icon" size={16} />
-                </Link>
-              </div>
-            ))}
           </div>
         </div>
       </div>
