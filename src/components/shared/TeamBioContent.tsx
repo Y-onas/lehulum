@@ -1,5 +1,5 @@
 import type { BioContentBlock } from '@/lib/format';
-import { FEATURED_BIO_HEADINGS, matchFeaturedHeading } from '@/lib/format';
+import { FEATURED_BIO_HEADINGS, isLikelyBioSectionHeading } from '@/lib/format';
 
 export { FEATURED_BIO_HEADINGS as SUGGESTED_BIO_HEADINGS };
 
@@ -37,7 +37,7 @@ export function BioSectionHeading({
   size?: 'large' | 'inline';
 }) {
   const { lead, highlight } = splitHeadingHighlight(heading);
-  const isFeatured = Boolean(matchFeaturedHeading(heading));
+  const isFeatured = isLikelyBioSectionHeading(heading);
 
   const sizeClass =
     size === 'large'

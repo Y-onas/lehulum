@@ -68,6 +68,65 @@ export function matchFeaturedHeading(line: string): string | null {
   );
 }
 
+const BIO_HEADING_SMALL_WORDS = new Set([
+  'a',
+  'an',
+  'the',
+  'and',
+  'or',
+  'of',
+  'for',
+  'in',
+  'to',
+  'with',
+  'on',
+  'at',
+  'by',
+  'from',
+]);
+
+/** Title-like standalone line (e.g. "From Rural Roots to Medical Leadership"). */
+export function isLikelyBioSectionHeading(line: string): boolean {
+  const normalized = normalizeBioLine(line);
+  if (!normalized) return false;
+  if (matchFeaturedHeading(line)) return true;
+  if (/^##\s+/.test(line.trim())) return true;
+
+  const words = normalized.split(/\s+/).filter(Boolean);
+  if (words.length < 2 || words.length > 14) return false;
+  if (normalized.length > 90) return false;
+  if (normalized.startsWith('>') || /^["“]/.test(normalized)) return false;
+  if (/[.!?]$/.test(normalized) && words.length >= 6) return false;
+
+  const significantWords = words.filter((w) => !BIO_HEADING_SMALL_WORDS.has(w.toLowerCase()));
+  if (significantWords.length === 0) return false;
+
+  const titled = significantWords.filter((w) => /^[A-Z0-9]/.test(w)).length;
+  return titled / significantWords.length >= 0.75;
+}
+
+function resolveBioSectionHeading(line: string, prevLine: string): string | null {
+  const featured = matchFeaturedHeading(line);
+  if (featured) return featured;
+
+  const markdownHeading = line.match(/^##\s+(.+)$/);
+  if (markdownHeading) return markdownHeading[1].trim();
+
+  // Generic headings must sit on their own line after a paragraph break.
+  if (isLikelyBioSectionHeading(line) && !prevLine.trim()) {
+    return normalizeBioLine(line);
+  }
+
+  return null;
+}
+
+function bioHasSectionStructure(text: string): boolean {
+  const lines = text.split('\n');
+  return lines.some((line, index) =>
+    Boolean(resolveBioSectionHeading(line, index > 0 ? lines[index - 1] : '')),
+  );
+}
+
 function splitBioIntoSections(text: string): { heading: string; body: string }[] {
   const lines = text.split('\n');
   const sections: { heading: string; body: string }[] = [];
@@ -84,16 +143,14 @@ function splitBioIntoSections(text: string): { heading: string; body: string }[]
     currentBody = [];
   };
 
-  for (const line of lines) {
-    const featured = matchFeaturedHeading(line);
-    const markdownHeading = line.match(/^##\s+(.+)$/);
+  for (let index = 0; index < lines.length; index++) {
+    const line = lines[index];
+    const prevLine = index > 0 ? lines[index - 1] : '';
+    const heading = resolveBioSectionHeading(line, prevLine);
 
-    if (featured) {
+    if (heading) {
       flush();
-      currentHeading = featured;
-    } else if (markdownHeading) {
-      flush();
-      currentHeading = markdownHeading[1].trim();
+      currentHeading = heading;
     } else {
       currentBody.push(line);
     }
@@ -139,9 +196,9 @@ export function parseSectionBlocks(body: string): BioContentBlock[] {
       return [{ type: 'quote', text: parseQuoteText(chunk) }];
     }
 
-    const featured = matchFeaturedHeading(chunk);
-    if (featured) {
-      return [{ type: 'subheading', text: featured }];
+    const heading = resolveBioSectionHeading(chunk, '');
+    if (heading) {
+      return [{ type: 'subheading', text: heading }];
     }
 
     return [{ type: 'paragraph', text: chunk.replace(/\n/g, ' ').trim() }];
@@ -153,15 +210,12 @@ export interface BioSection {
   blocks: BioContentBlock[];
 }
 
-/** Parse biography into sections. Use `## Heading` or featured titles on their own line. */
+/** Parse biography into sections. Use `## Heading` or a title on its own line after a blank line. */
 export function parseBioSections(bio: string): BioSection[] {
   const text = bio?.trim();
   if (!text) return [];
 
-  const hasStructure =
-    /^##\s+/m.test(text) || text.split('\n').some((line) => matchFeaturedHeading(line));
-
-  if (hasStructure) {
+  if (bioHasSectionStructure(text)) {
     return splitBioIntoSections(text)
       .map((section) => ({
         heading: section.heading,

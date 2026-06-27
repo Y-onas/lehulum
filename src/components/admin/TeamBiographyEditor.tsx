@@ -119,8 +119,9 @@ export default function TeamBiographyEditor({
             />
             <div className="mt-4 space-y-2 text-xs text-gray-500 leading-relaxed">
               <p>
-                Use <code className="bg-gray-100 px-1 rounded">## Section Title</code> or put a
-                featured title on its own line. Suggested: {SUGGESTED_BIO_HEADINGS.slice(0, 3).join(', ')}…
+                Use <code className="bg-gray-100 px-1 rounded">## Section Title</code> or put any
+                section title on its own line after a blank line. Suggested:{' '}
+                {SUGGESTED_BIO_HEADINGS.slice(0, 3).join(', ')}…
               </p>
               <p>
                 Pull quotes: <code className="bg-gray-100 px-1 rounded">&gt; &quot;Your quote&quot;</code>.
