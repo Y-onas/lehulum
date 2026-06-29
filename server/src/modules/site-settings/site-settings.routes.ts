@@ -62,7 +62,7 @@ router.use(requireAuth);
 // Update settings
 router.patch(
   '/',
-  requirePermission('settings:update'),
+  requirePermission('settings:update', 'pages:manage'),
   validateBody(updateSettingsSchema),
   async (req: any, res, next) => {
     try {

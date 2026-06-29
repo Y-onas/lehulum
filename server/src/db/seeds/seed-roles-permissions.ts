@@ -72,6 +72,9 @@ export async function seedRolesAndPermissions() {
     { id: 'campaigns:create', name: 'Create campaigns', group: 'Campaigns' },
     { id: 'campaigns:update', name: 'Update campaigns', group: 'Campaigns' },
     { id: 'campaigns:delete', name: 'Delete campaigns', group: 'Campaigns' },
+
+    // Pages
+    { id: 'pages:manage', name: 'Manage static pages', group: 'Pages' },
     
     // Donation Packages
     { id: 'packages:create', name: 'Create donation packages', group: 'Donations' },
@@ -140,6 +143,8 @@ export async function seedRolesAndPermissions() {
       'research:read', 'research:create', 'research:update', 'research:delete',
       'media:upload', 'media:update', 'videos:create', 'videos:update',
       'works:create', 'works:update', 'reports:create', 'reports:update',
+      'campaigns:create', 'campaigns:update', 'campaigns:delete',
+      'pages:manage',
       'team:create', 'team:update', 'locations:manage', 'topics:manage', 'team_departments:manage',
     ],
     medical_reviewer: [

@@ -49,7 +49,7 @@ const navSections: NavSection[] = [
       { label: 'Works / Missions', path: '/admin/works', icon: <Briefcase size={18} />, permissions: ['works:create', 'works:update', 'works:delete'] },
       { label: 'Campaigns', path: '/admin/campaigns', icon: <Megaphone size={18} />, permissions: ['campaigns:create', 'campaigns:update', 'campaigns:delete'] },
       { label: 'Reports', path: '/admin/reports', icon: <ClipboardList size={18} />, permissions: ['reports:create', 'reports:update', 'reports:delete'] },
-      { label: 'Pages', path: '/admin/pages', icon: <FileCode size={18} />, permissions: ['settings:update'] },
+      { label: 'Pages', path: '/admin/pages', icon: <FileCode size={18} />, permissions: ['pages:manage', 'settings:update'] },
     ],
   },
   {
