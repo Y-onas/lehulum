@@ -10,6 +10,12 @@ import {
 } from '../videos/video-sync.service.js';
 import type { PoolClient } from 'pg';
 
+function nullIfEmpty(value: string | null | undefined): string | null | undefined {
+  if (value === undefined) return undefined;
+  if (value === null || value === '') return null;
+  return value;
+}
+
 interface PaginatedResponse<T> {
   items: T[];
   page: number;
@@ -391,23 +397,23 @@ export class StoriesService {
         id,
         input.title,
         slug,
-        input.excerpt,
-        input.storyTypeId,
-        input.locationId,
-        input.authorName,
-        input.authorRole,
-        input.authorId,
-        input.publishedDate,
-        input.readTimeMinutes,
-        input.heroImageId,
-        input.cardImageId,
+        input.excerpt ?? null,
+        nullIfEmpty(input.storyTypeId) ?? null,
+        nullIfEmpty(input.locationId) ?? null,
+        input.authorName ?? null,
+        input.authorRole ?? null,
+        nullIfEmpty(input.authorId) ?? null,
+        input.publishedDate ?? null,
+        input.readTimeMinutes ?? null,
+        nullIfEmpty(input.heroImageId) ?? null,
+        nullIfEmpty(input.cardImageId) ?? null,
         input.isFeatured,
         input.status,
         input.patientConsentConfirmed,
-        input.seoTitle,
-        input.seoDescription,
+        input.seoTitle ?? null,
+        input.seoDescription ?? null,
         userId,
-        userId
+        userId,
       ]);
 
       // Insert topics
@@ -453,6 +459,12 @@ export class StoriesService {
       return this.getStory(id);
     } catch (error) {
       await client.query('ROLLBACK');
+      if ((error as { code?: string })?.code === '23503') {
+        throw new ApiError(
+          400,
+          'Story references invalid related data (story type, location, image, or author). Please review the form and try again.'
+        );
+      }
       throw error;
     } finally {
       client.release();
@@ -505,11 +517,11 @@ export class StoriesService {
       }
       if (input.storyTypeId !== undefined) {
         updates.push(`story_type_id = $${paramIndex++}`);
-        values.push(input.storyTypeId);
+        values.push(nullIfEmpty(input.storyTypeId));
       }
       if (input.locationId !== undefined) {
         updates.push(`location_id = $${paramIndex++}`);
-        values.push(input.locationId);
+        values.push(nullIfEmpty(input.locationId));
       }
       if (input.authorName !== undefined) {
         updates.push(`author_name = $${paramIndex++}`);
@@ -521,7 +533,7 @@ export class StoriesService {
       }
       if (input.authorId !== undefined) {
         updates.push(`author_id = $${paramIndex++}`);
-        values.push(input.authorId);
+        values.push(nullIfEmpty(input.authorId));
       }
       if (input.publishedDate !== undefined) {
         updates.push(`published_date = $${paramIndex++}`);
@@ -533,11 +545,11 @@ export class StoriesService {
       }
       if (input.heroImageId !== undefined) {
         updates.push(`hero_image_id = $${paramIndex++}`);
-        values.push(input.heroImageId);
+        values.push(nullIfEmpty(input.heroImageId));
       }
       if (input.cardImageId !== undefined) {
         updates.push(`card_image_id = $${paramIndex++}`);
-        values.push(input.cardImageId);
+        values.push(nullIfEmpty(input.cardImageId));
       }
       if (input.isFeatured !== undefined) {
         updates.push(`is_featured = $${paramIndex++}`);
@@ -620,6 +632,12 @@ export class StoriesService {
       return this.getStory(id);
     } catch (error) {
       await client.query('ROLLBACK');
+      if ((error as { code?: string })?.code === '23503') {
+        throw new ApiError(
+          400,
+          'Story references invalid related data (story type, location, image, or author). Please review the form and try again.'
+        );
+      }
       throw error;
     } finally {
       client.release();

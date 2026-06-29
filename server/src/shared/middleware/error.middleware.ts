@@ -3,7 +3,23 @@ import { logger } from '../../config/logger.js';
 import { ZodError } from 'zod';
 
 export function errorHandler(err: any, req: Request, res: Response, next: NextFunction) {
-  logger.error('Error:', err);
+  if (err?.code) {
+    logger.error('Database error:', {
+      code: err.code,
+      detail: err.detail,
+      constraint: err.constraint,
+      table: err.table,
+      message: err.message,
+      path: req.path,
+      method: req.method,
+    });
+  } else {
+    logger.error('Error:', {
+      message: err?.message || err,
+      path: req.path,
+      method: req.method,
+    });
+  }
 
   // Zod validation errors
   if (err instanceof ZodError) {

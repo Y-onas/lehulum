@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { Save, Eye, ArrowLeft, Plus, Trash2, GripVertical } from 'lucide-react';
 import { useAdminAPI } from '@/lib/api-client';
+import { ApiValidationError } from '@/lib/api-errors';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -78,6 +79,44 @@ interface StoryForm {
   topicIds: string[];
   contentBlocks: ContentBlock[];
   impactStats: Array<{ number: string; label: string }>;
+}
+
+function buildStoryPayload(form: StoryForm, slug: string, publish: boolean) {
+  const publishedDate = form.publishedDate
+    ? new Date(form.publishedDate).toISOString()
+    : new Date().toISOString();
+
+  const contentBlocks = form.contentBlocks
+    .filter((block) => !(block.type === 'video' && !block.url?.trim()))
+    .map((block) => {
+      if (block.type !== 'image') return block;
+      const next = { ...block };
+      if (!next.imageId?.trim()) delete next.imageId;
+      if (!next.imageUrl?.trim()) delete next.imageUrl;
+      return next;
+    });
+
+  return {
+    title: form.title.trim(),
+    slug,
+    excerpt: form.excerpt.trim() || undefined,
+    storyTypeId: form.storyTypeId || undefined,
+    locationId: form.locationId || undefined,
+    authorName: form.authorName.trim() || undefined,
+    authorRole: form.authorRole.trim() || undefined,
+    publishedDate,
+    readTimeMinutes: form.readTimeMinutes || undefined,
+    heroImageId: form.heroImageId || undefined,
+    cardImageId: form.cardImageId || undefined,
+    isFeatured: form.isFeatured,
+    status: publish ? 'published' : form.status,
+    patientConsentConfirmed: form.patientConsentConfirmed,
+    seoTitle: form.seoTitle.trim() || undefined,
+    seoDescription: form.seoDescription.trim() || undefined,
+    topicIds: form.topicIds.filter(Boolean),
+    contentBlocks,
+    impactStats: form.impactStats.filter((stat) => stat.number.trim() || stat.label.trim()),
+  };
 }
 
 export default function StoryEditor() {
@@ -201,18 +240,7 @@ export default function StoryEditor() {
         return;
       }
       
-      // Convert date to ISO datetime format
-      const publishedDate = form.publishedDate 
-        ? new Date(form.publishedDate).toISOString() 
-        : new Date().toISOString();
-      
-      const payload = {
-        ...form,
-        slug,
-        status: publish ? 'published' : form.status,
-        publishedDate,
-        storyTypeId: form.storyTypeId,
-      };
+      const payload = buildStoryPayload(form, slug, publish);
 
       if (isNew) {
         const response = await api.post<any>('/stories', payload);
@@ -231,7 +259,12 @@ export default function StoryEditor() {
         toast.success('Story updated successfully');
       }
     } catch (error: any) {
-      toast.error('Failed to save: ' + error.message);
+      if (error instanceof ApiValidationError) {
+        const detail = error.details?.[0]?.message;
+        toast.error(detail ? `Failed to save: ${detail}` : error.message);
+      } else {
+        toast.error('Failed to save: ' + error.message);
+      }
     } finally {
       setSaving(false);
     }
