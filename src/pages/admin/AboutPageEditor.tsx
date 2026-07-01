@@ -3,8 +3,13 @@ import { useNavigate } from 'react-router';
 import { Loader2, Plus, Save, Trash2, ArrowLeft } from 'lucide-react';
 import { toast } from 'sonner';
 import PageHeader from '@/components/admin/shared/PageHeader';
+import AdminFormDraftBanner from '@/components/admin/shared/AdminFormDraftBanner';
 import ImageUploader from '@/components/admin/ImageUploader';
 import { useAdminAPI } from '@/lib/api-client';
+import FormErrorSummary from '@/components/admin/shared/FormErrorSummary';
+import { useAdminFormErrors } from '@/hooks/useAdminFormErrors';
+import { useAdminFormDraft } from '@/hooks/useAdminFormDraft';
+import { requiredField } from '@/lib/admin-form';
 import { useCMS } from '@/contexts/CMSContext';
 import { DEFAULT_ABOUT_PAGE_CONFIG, mergeAboutPageConfig } from '@/lib/aboutPageDefaults';
 import type { AboutPageConfig } from '@/types/content';
@@ -53,6 +58,16 @@ export default function AboutPageEditor() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [form, setForm] = useState<AboutFormState | null>(null);
+  const [baseline, setBaseline] = useState<AboutFormState | null>(null);
+  const { fieldErrors, clearAllErrors, setErrors, reportSaveError } = useAdminFormErrors();
+
+  const { draftSavedAt, hasDraft, discardDraft, clearDraft } = useAdminFormDraft({
+    draftId: 'about-page',
+    data: form ?? baseline ?? mapApiToForm({}),
+    setData: setForm,
+    baseline,
+    ready: !loading && form !== null && baseline !== null,
+  });
 
   useEffect(() => {
     let cancelled = false;
@@ -62,12 +77,14 @@ export default function AboutPageEditor() {
         setLoading(true);
         const response = await api.get<{ success: boolean; data: any }>('/site-settings');
         if (!cancelled) {
-          setForm(mapApiToForm(response.data));
+          const mapped = mapApiToForm(response.data);
+          setForm(mapped);
+          setBaseline(mapped);
         }
       } catch (error: any) {
         if (!cancelled) {
           toast.error('Failed to load about page content: ' + error.message);
-          setForm({
+          const fallback: AboutFormState = {
             orgName: 'Lehulum Pan-African Health Support',
             motto: 'African for African',
             tagline: 'Access to Excellence',
@@ -85,7 +102,9 @@ export default function AboutPageEditor() {
               'Sustainable access',
             ],
             aboutPage: { ...DEFAULT_ABOUT_PAGE_CONFIG },
-          });
+          };
+          setForm(fallback);
+          setBaseline(fallback);
         }
       } finally {
         if (!cancelled) {
@@ -108,8 +127,17 @@ export default function AboutPageEditor() {
 
   const handleSave = async () => {
     if (!form) return;
+
+    const orgError = requiredField(form.orgName, 'Organization name');
+    if (orgError) {
+      setErrors({ organizationName: orgError });
+      toast.error('Please fix the highlighted fields before saving.');
+      return;
+    }
+
     try {
       setSaving(true);
+      clearAllErrors();
       await api.patch('/site-settings', {
         organizationName: form.orgName,
         motto: form.motto,
@@ -136,9 +164,11 @@ export default function AboutPageEditor() {
         aboutImage: form.aboutPage.aboutImage,
       });
       await store.fetchFromApi();
+      clearDraft();
+      setBaseline(form);
       toast.success('About page content saved');
-    } catch (error: any) {
-      toast.error('Failed to save: ' + error.message);
+    } catch (error: unknown) {
+      reportSaveError(error, 'Failed to save about page. Please review the form and try again.');
     } finally {
       setSaving(false);
     }
@@ -169,7 +199,15 @@ export default function AboutPageEditor() {
         </button>
       </div>
 
+      <AdminFormDraftBanner
+        className="mb-4"
+        draftSavedAt={draftSavedAt}
+        hasDraft={hasDraft}
+        onDiscard={discardDraft}
+      />
+
       <div className="space-y-6">
+        <FormErrorSummary errors={fieldErrors} />
         <section className="bg-white rounded-lg border border-gray-100 p-5 space-y-4">
           <h2 className="text-sm font-semibold text-gray-800">Hero</h2>
           <div>

@@ -3,6 +3,7 @@ import { ApiError } from '../../shared/middleware/error.middleware.js';
 import { slugify, generateUniqueSlug } from '../../shared/utils/slugify.js';
 import {
   isPublishedCampaignStatus,
+  pruneOrphanSyncedVideos,
   replaceCampaignVideos,
   syncLinkedVideos,
 } from '../videos/video-sync.service.js';
@@ -223,6 +224,8 @@ export async function deleteCampaign(id: string) {
   if (result.length === 0) {
     throw new ApiError(404, 'Campaign not found');
   }
+
+  await pruneOrphanSyncedVideos();
 
   return { success: true };
 }

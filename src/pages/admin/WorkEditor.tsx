@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { ArrowLeft, Save } from 'lucide-react';
 import { toast } from 'sonner';
@@ -14,6 +14,16 @@ import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
 import { useAdminAPI } from '@/lib/api-client';
+import FormErrorSummary from '@/components/admin/shared/FormErrorSummary';
+import FormField, { fieldInputClass } from '@/components/admin/shared/FormField';
+import AdminFormDraftBanner from '@/components/admin/shared/AdminFormDraftBanner';
+import { useAdminFormErrors } from '@/hooks/useAdminFormErrors';
+import { useAdminFormDraft } from '@/hooks/useAdminFormDraft';
+import { adminDraftId } from '@/lib/admin-form-draft';
+import {
+  requiredField,
+  validateLinkedVideos,
+} from '@/lib/admin-form';
 
 interface LocationOption {
   id: string;
@@ -37,6 +47,13 @@ const emptyForm = {
   proceduresSupported: '0',
   featured: false,
   status: 'active',
+};
+
+const defaultLinkedVideos = (): LinkedVideoEntry[] => [{ url: '', caption: '', category: '' }];
+
+type WorkDraftState = {
+  form: typeof emptyForm;
+  linkedVideos: LinkedVideoEntry[];
 };
 
 function responseItems(response: any): any[] {
@@ -65,13 +82,43 @@ export default function WorkEditor() {
   const [saving, setSaving] = useState(false);
   const [locations, setLocations] = useState<LocationOption[]>([]);
   const [form, setForm] = useState(emptyForm);
-  const [linkedVideos, setLinkedVideos] = useState<LinkedVideoEntry[]>([{ url: '', caption: '', category: '' }]);
+  const [linkedVideos, setLinkedVideos] = useState<LinkedVideoEntry[]>(defaultLinkedVideos);
+  const [baseline, setBaseline] = useState<WorkDraftState | null>(null);
+  const [dataReady, setDataReady] = useState(false);
+
+  const draftPayload = useMemo(() => ({ form, linkedVideos }), [form, linkedVideos]);
+  const applyDraft = useCallback((payload: WorkDraftState) => {
+    setForm(payload.form);
+    setLinkedVideos(payload.linkedVideos);
+  }, []);
+
+  const { draftSavedAt, hasDraft, discardDraft, clearDraft } = useAdminFormDraft({
+    draftId: adminDraftId('work', id),
+    data: draftPayload,
+    setData: applyDraft,
+    baseline,
+    ready: dataReady,
+  });
+  const {
+    fieldErrors,
+    clearFieldError,
+    clearAllErrors,
+    setErrors,
+    reportSaveError,
+  } = useAdminFormErrors();
 
   useEffect(() => {
+    setDataReady(false);
     loadLocations();
     if (!isNew && id) {
       loadWork(id);
+      return;
     }
+    const initial = { form: { ...emptyForm }, linkedVideos: defaultLinkedVideos() };
+    setForm(initial.form);
+    setLinkedVideos(initial.linkedVideos);
+    setBaseline(initial);
+    setDataReady(true);
   }, [id]);
 
   const loadLocations = async () => {
@@ -94,7 +141,7 @@ export default function WorkEditor() {
           ? work.servicesProvided
           : [];
 
-      setForm({
+      const loadedForm = {
         title: work.title || '',
         projectType: work.project_type || work.projectType || '',
         summary: work.summary || '',
@@ -111,8 +158,13 @@ export default function WorkEditor() {
         proceduresSupported: String(work.procedures_supported ?? 0),
         featured: Boolean(work.featured),
         status: work.status || 'active',
-      });
-      setLinkedVideos(linkedVideosFromApi(work.videos));
+      };
+      const loadedVideos = linkedVideosFromApi(work.videos);
+      const loaded = { form: loadedForm, linkedVideos: loadedVideos };
+      setForm(loadedForm);
+      setLinkedVideos(loadedVideos);
+      setBaseline(loaded);
+      setDataReady(true);
     } catch (error: any) {
       toast.error('Failed to load work: ' + error.message);
       navigate('/admin/works');
@@ -122,8 +174,14 @@ export default function WorkEditor() {
   };
 
   const handleSave = async () => {
-    if (!form.title.trim()) {
-      toast.error('Work title is required');
+    const errors: Record<string, string> = {};
+    const titleError = requiredField(form.title, 'Title');
+    if (titleError) errors.title = titleError;
+    Object.assign(errors, validateLinkedVideos(linkedVideos));
+
+    if (Object.keys(errors).length > 0) {
+      setErrors(errors);
+      toast.error('Please fix the highlighted fields before saving.');
       return;
     }
 
@@ -153,6 +211,7 @@ export default function WorkEditor() {
 
     try {
       setSaving(true);
+      clearAllErrors();
       if (isNew) {
         await api.post<any>('/works', payload);
         toast.success('Work created successfully');
@@ -160,9 +219,10 @@ export default function WorkEditor() {
         await api.put<any>(`/works/${id}`, payload);
         toast.success('Work updated successfully');
       }
+      clearDraft();
       navigate('/admin/works');
-    } catch (error: any) {
-      toast.error('Failed to save work: ' + error.message);
+    } catch (error: unknown) {
+      reportSaveError(error, 'Failed to save work. Please review the form and try again.');
     } finally {
       setSaving(false);
     }
@@ -202,53 +262,59 @@ export default function WorkEditor() {
       </div>
 
       <div className="max-w-6xl mx-auto p-6">
+        <AdminFormDraftBanner
+          className="mb-4"
+          draftSavedAt={draftSavedAt}
+          hasDraft={hasDraft}
+          onDiscard={discardDraft}
+        />
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           <div className="lg:col-span-2 space-y-6">
+            <FormErrorSummary errors={fieldErrors} />
             <div className="bg-white rounded-lg border border-gray-200 p-6">
               <h2 className="text-sm font-semibold text-gray-700 mb-4">Program Content</h2>
               <div className="space-y-4">
-                <div>
-                  <Label htmlFor="title">Title *</Label>
+                <FormField label="Title" htmlFor="title" required error={fieldErrors.title}>
                   <Input
                     id="title"
                     value={form.title}
-                    onChange={(e) => setForm({ ...form, title: e.target.value })}
+                    onChange={(e) => {
+                      setForm({ ...form, title: e.target.value });
+                      clearFieldError('title');
+                    }}
                     placeholder="Healthcare Access"
-                    className="mt-1"
+                    className={fieldInputClass(Boolean(fieldErrors.title), 'mt-0')}
                   />
-                </div>
-                <div>
-                  <Label htmlFor="projectType">Program Type</Label>
+                </FormField>
+                <FormField label="Program type" htmlFor="projectType" optional>
                   <Input
                     id="projectType"
                     value={form.projectType}
                     onChange={(e) => setForm({ ...form, projectType: e.target.value })}
                     placeholder="Emergency Health Relief"
-                    className="mt-1"
+                    className="mt-0"
                   />
-                </div>
-                <div>
-                  <Label htmlFor="summary">Summary</Label>
+                </FormField>
+                <FormField label="Summary" htmlFor="summary" optional hint="Short summary used in homepage cards.">
                   <Textarea
                     id="summary"
                     value={form.summary}
                     onChange={(e) => setForm({ ...form, summary: e.target.value })}
                     placeholder="Short summary used in homepage cards."
                     rows={3}
-                    className="mt-1"
+                    className="mt-0"
                   />
-                </div>
-                <div>
-                  <Label htmlFor="description">Detailed Description</Label>
+                </FormField>
+                <FormField label="Detailed description" htmlFor="description" optional>
                   <Textarea
                     id="description"
                     value={form.description}
                     onChange={(e) => setForm({ ...form, description: e.target.value })}
                     placeholder="Full explanation shown in the work detail page."
                     rows={8}
-                    className="mt-1"
+                    className="mt-0"
                   />
-                </div>
+                </FormField>
               </div>
             </div>
 
@@ -278,7 +344,7 @@ export default function WorkEditor() {
               value={linkedVideos}
               onChange={setLinkedVideos}
               title="Program Videos"
-              description="YouTube links added here are saved to the video library and shown on the Videos page."
+              description="YouTube and TikTok links are saved to the video library and shown on the Videos page."
             />
           </div>
 

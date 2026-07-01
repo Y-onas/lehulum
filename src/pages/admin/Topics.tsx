@@ -1,11 +1,16 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { Plus, Edit2, Trash2, Tag } from 'lucide-react';
 import { useAdminAPI } from '@/lib/api-client';
 import { toast } from 'sonner';
 import PageHeader from '@/components/admin/shared/PageHeader';
+import FormErrorSummary from '@/components/admin/shared/FormErrorSummary';
+import FormField, { fieldInputClass } from '@/components/admin/shared/FormField';
+import AdminFormDraftBanner from '@/components/admin/shared/AdminFormDraftBanner';
+import { useAdminFormErrors } from '@/hooks/useAdminFormErrors';
+import { useAdminFormDraft } from '@/hooks/useAdminFormDraft';
+import { requiredField } from '@/lib/admin-form';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import {
   Dialog,
@@ -35,6 +40,8 @@ interface Topic {
   story_count?: number;
 }
 
+const EMPTY_TOPIC_FORM = { name: '', description: '', color: '#10B981' };
+
 export default function Topics() {
   const api = useAdminAPI();
   const [topics, setTopics] = useState<Topic[]>([]);
@@ -50,6 +57,28 @@ export default function Topics() {
     name: '',
     description: '',
     color: '#10B981',
+  });
+  const { fieldErrors, clearFieldError, clearAllErrors, setErrors, reportSaveError } =
+    useAdminFormErrors();
+
+  const dialogBaseline = useMemo(() => {
+    if (!dialogOpen) return null;
+    if (editingTopic) {
+      return {
+        name: editingTopic.name,
+        description: editingTopic.description || '',
+        color: editingTopic.color || '#10B981',
+      };
+    }
+    return { ...EMPTY_TOPIC_FORM };
+  }, [dialogOpen, editingTopic]);
+
+  const { draftSavedAt, hasDraft, discardDraft, clearDraft } = useAdminFormDraft({
+    draftId: editingTopic ? `topic:${editingTopic.id}` : 'topic:new',
+    data: form,
+    setData: setForm,
+    baseline: dialogBaseline,
+    ready: dialogOpen && dialogBaseline !== null,
   });
 
   useEffect(() => {
@@ -71,6 +100,7 @@ export default function Topics() {
   const handleCreate = () => {
     setEditingTopic(null);
     setForm({ name: '', description: '', color: '#10B981' });
+    clearAllErrors();
     setDialogOpen(true);
   };
 
@@ -85,13 +115,16 @@ export default function Topics() {
   };
 
   const handleSave = async () => {
-    if (!form.name.trim()) {
-      toast.error('Topic name is required');
+    const nameError = requiredField(form.name, 'Topic name');
+    if (nameError) {
+      setErrors({ name: nameError });
+      toast.error('Please fix the highlighted fields before saving.');
       return;
     }
 
     try {
       setSaving(true);
+      clearAllErrors();
       if (editingTopic) {
         await api.put<any>(`/topics/${editingTopic.id}`, form);
         toast.success('Topic updated successfully');
@@ -100,9 +133,10 @@ export default function Topics() {
         toast.success('Topic created successfully');
       }
       setDialogOpen(false);
+      clearDraft();
       loadTopics();
-    } catch (error: any) {
-      toast.error('Failed to save: ' + error.message);
+    } catch (error: unknown) {
+      reportSaveError(error, 'Failed to save topic. Please review the form and try again.');
     } finally {
       setSaving(false);
     }
@@ -251,30 +285,36 @@ export default function Topics() {
             <DialogTitle>{editingTopic ? 'Edit Topic' : 'Create Topic'}</DialogTitle>
           </DialogHeader>
           <div className="space-y-4 py-4">
-            <div>
-              <Label htmlFor="name">Name *</Label>
+            <AdminFormDraftBanner
+              draftSavedAt={draftSavedAt}
+              hasDraft={hasDraft}
+              onDiscard={discardDraft}
+            />
+            <FormErrorSummary errors={fieldErrors} />
+            <FormField label="Name" htmlFor="name" required error={fieldErrors.name}>
               <Input
                 id="name"
                 value={form.name}
-                onChange={(e) => setForm({ ...form, name: e.target.value })}
+                onChange={(e) => {
+                  setForm({ ...form, name: e.target.value });
+                  clearFieldError('name');
+                }}
                 placeholder="e.g., Hearing Loss, Outreach"
-                className="mt-1"
+                className={fieldInputClass(Boolean(fieldErrors.name), 'mt-0')}
               />
-            </div>
-            <div>
-              <Label htmlFor="description">Description</Label>
+            </FormField>
+            <FormField label="Description" htmlFor="description" optional>
               <Textarea
                 id="description"
                 value={form.description}
                 onChange={(e) => setForm({ ...form, description: e.target.value })}
                 placeholder="Brief description of this topic"
                 rows={3}
-                className="mt-1"
+                className="mt-0"
               />
-            </div>
-            <div>
-              <Label htmlFor="color">Color</Label>
-              <div className="flex items-center gap-2 mt-1">
+            </FormField>
+            <FormField label="Color" htmlFor="color" optional>
+              <div className="flex items-center gap-2">
                 <input
                   type="color"
                   id="color"
@@ -289,7 +329,7 @@ export default function Topics() {
                   className="flex-1 font-mono text-sm"
                 />
               </div>
-            </div>
+            </FormField>
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setDialogOpen(false)} disabled={saving}>

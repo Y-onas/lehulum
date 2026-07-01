@@ -2,64 +2,12 @@ import type { ContentBlock } from '@/types/content';
 import { Link } from 'react-router';
 import PullQuote from './PullQuote';
 import OptimizedImage from './OptimizedImage';
+import VideoEmbed from './VideoEmbed';
+import { resolveVideoPlatform } from '@/lib/video-url';
 
 interface Props {
   blocks: ContentBlock[];
   campaigns?: { id: string; slug: string; title: string }[];
-}
-
-function getYoutubeId(value: string) {
-  const input = value.trim();
-  if (/^[a-zA-Z0-9_-]{11}$/.test(input)) return input;
-
-  try {
-    const url = new URL(input);
-    const host = url.hostname.replace(/^www\./, '');
-
-    if (host === 'youtu.be') {
-      return url.pathname.split('/').filter(Boolean)[0] || null;
-    }
-
-    if (host === 'youtube.com' || host === 'm.youtube.com' || host === 'music.youtube.com' || host === 'youtube-nocookie.com') {
-      if (url.pathname === '/watch') return url.searchParams.get('v');
-
-      const parts = url.pathname.split('/').filter(Boolean);
-      if (parts[0] === 'embed' || parts[0] === 'shorts' || parts[0] === 'live') {
-        return parts[1] || null;
-      }
-    }
-  } catch {
-    return null;
-  }
-
-  return null;
-}
-
-function getYoutubeEmbed(url: string) {
-  const id = getYoutubeId(url);
-  if (!id) return null;
-
-  const params = new URLSearchParams({
-    rel: '0',
-    modestbranding: '1',
-    playsinline: '1',
-  });
-
-  if (typeof window !== 'undefined') {
-    params.set('origin', window.location.origin);
-  }
-
-  return `https://www.youtube-nocookie.com/embed/${id}?${params.toString()}`;
-}
-
-function getTikTokEmbed(url: string) {
-  const match = url.match(/\/video\/(\d+)/);
-  return match ? `https://www.tiktok.com/embed/v2/${match[1]}` : null;
-}
-
-function getVideoEmbed(url: string, platform?: string) {
-  if (platform === 'tiktok' || url.includes('tiktok.com')) return getTikTokEmbed(url);
-  return getYoutubeEmbed(url);
 }
 
 export default function ContentBlockRenderer({ blocks, campaigns = [] }: Props) {
@@ -106,32 +54,26 @@ export default function ContentBlockRenderer({ blocks, campaigns = [] }: Props) 
             );
           case 'videoEmbed':
             const videoUrl = String(block.data.url ?? block.data.youtubeUrl ?? '');
-            const embedUrl = getVideoEmbed(
+            const videoPlatform = resolveVideoPlatform(
               videoUrl,
               block.data.platform ? String(block.data.platform) : undefined
             );
 
             return (
-              <figure key={block.id} className="my-10">
-                {embedUrl ? (
-                  <div className="aspect-video rounded-2xl overflow-hidden bg-black">
-                    <iframe
-                      src={embedUrl}
-                      title="Video"
-                      className="w-full h-full"
-                      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-                      referrerPolicy="strict-origin-when-cross-origin"
-                      allowFullScreen
-                      loading="lazy"
-                    />
-                  </div>
-                ) : (
-                  <a href={videoUrl} target="_blank" rel="noreferrer" className="text-[#F5C400] underline">
-                    Watch video
-                  </a>
-                )}
+              <figure
+                key={block.id}
+                className={`my-10 ${videoPlatform === 'tiktok' ? 'flex flex-col items-center' : ''}`}
+              >
+                <VideoEmbed
+                  url={videoUrl}
+                  platform={videoPlatform}
+                  title="Video"
+                  layout="article"
+                />
                 {block.data.caption ? (
-                  <figcaption className="article-caption mt-3">{String(block.data.caption)}</figcaption>
+                  <figcaption className="article-caption mt-3 max-w-[325px] text-center">
+                    {String(block.data.caption)}
+                  </figcaption>
                 ) : null}
               </figure>
             );

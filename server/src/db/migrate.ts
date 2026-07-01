@@ -110,6 +110,9 @@ export async function runMigrations() {
     '011_work_campaign_date_checks.sql',
     '012_about_page_config.sql',
     '013_team_departments.sql',
+    '014_contact_page_config.sql',
+    '015_video_synced_from_content.sql',
+    '016_video_platform.sql',
   ];
 
   for (const migration of migrations) {

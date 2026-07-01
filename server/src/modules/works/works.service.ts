@@ -3,6 +3,7 @@ import { ApiError } from '../../shared/middleware/error.middleware.js';
 import { slugify, generateUniqueSlug } from '../../shared/utils/slugify.js';
 import {
   isPublishedWorkStatus,
+  pruneOrphanSyncedVideos,
   replaceWorkVideos,
   syncLinkedVideos,
 } from '../videos/video-sync.service.js';
@@ -223,6 +224,8 @@ export async function updateWork(id: string, data: any, updatedBy: string) {
           );
         }
       }
+
+      await pruneOrphanSyncedVideos(client);
     }
   });
 
@@ -235,6 +238,8 @@ export async function deleteWork(id: string) {
   if (result.length === 0) {
     throw new ApiError(404, 'Work not found');
   }
+
+  await pruneOrphanSyncedVideos();
 
   return { success: true };
 }

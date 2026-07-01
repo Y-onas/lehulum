@@ -1,6 +1,11 @@
 import { query, queryOne, transaction } from '../../config/database.js';
 import { ApiError } from '../../shared/middleware/error.middleware.js';
 import { slugify, generateUniqueSlug } from '../../shared/utils/slugify.js';
+import {
+  isPublishedSectionPostStatus,
+  pruneOrphanSyncedVideos,
+  syncContentBlockVideos,
+} from '../videos/video-sync.service.js';
 
 export type SectionPostTable = 'tele_health_posts' | 'research_posts';
 
@@ -159,6 +164,30 @@ export function createSectionPostsService(table: SectionPostTable) {
     return mapRow(table, row);
   }
 
+  async function syncPostVideos(postId: string, userId: string, client?: import('pg').PoolClient) {
+    const sql = `SELECT title, location_id, status, content_blocks FROM ${table} WHERE id = $1`;
+    const row = client
+      ? (await client.query(sql, [postId])).rows[0]
+      : await queryOne<{
+          title: string;
+          location_id: string | null;
+          status: string;
+          content_blocks: any;
+        }>(sql, [postId]);
+
+    if (!row) return;
+
+    const blocks = Array.isArray(row.content_blocks) ? row.content_blocks : [];
+
+    await syncContentBlockVideos(blocks, {
+      title: row.title,
+      locationId: row.location_id,
+      published: isPublishedSectionPostStatus(row.status),
+      createdBy: userId,
+      client,
+    });
+  }
+
   async function createPost(data: any, userId: string) {
     const id = `${meta.idPrefix}-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
     const baseSlug = slugify(data.title);
@@ -233,6 +262,8 @@ export function createSectionPostsService(table: SectionPostTable) {
           ]
         );
       }
+
+      await syncPostVideos(id, userId, client);
     });
 
     return getPostByIdOrSlug(id);
@@ -307,6 +338,8 @@ export function createSectionPostsService(table: SectionPostTable) {
       );
     }
 
+    await syncPostVideos(id, userId);
+
     return getPostByIdOrSlug(id);
   }
 
@@ -318,6 +351,9 @@ export function createSectionPostsService(table: SectionPostTable) {
     if (result.length === 0) {
       throw new ApiError(404, 'Post not found');
     }
+
+    await pruneOrphanSyncedVideos();
+
     return { success: true };
   }
 

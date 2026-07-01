@@ -11,6 +11,13 @@ import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import ImageUploader from '@/components/admin/ImageUploader';
+import FormErrorSummary from '@/components/admin/shared/FormErrorSummary';
+import FormField, { fieldInputClass } from '@/components/admin/shared/FormField';
+import AdminFormDraftBanner from '@/components/admin/shared/AdminFormDraftBanner';
+import { useAdminFormErrors } from '@/hooks/useAdminFormErrors';
+import { useAdminFormDraft } from '@/hooks/useAdminFormDraft';
+import { adminDraftId } from '@/lib/admin-form-draft';
+import { collectFieldChecks, requiredField, slugField } from '@/lib/admin-form';
 import {
   Select,
   SelectContent,
@@ -102,20 +109,40 @@ export default function SectionPostEditor({ section }: { section: SectionKey }) 
   const [saving, setSaving] = useState(false);
   const [locations, setLocations] = useState<Location[]>([]);
   const [form, setForm] = useState<PostForm>(emptyForm);
+  const [baseline, setBaseline] = useState<PostForm | null>(null);
+  const [dataReady, setDataReady] = useState(false);
+
+  const { draftSavedAt, hasDraft, discardDraft, clearDraft } = useAdminFormDraft({
+    draftId: adminDraftId(`section-post-${section}`, id),
+    data: form,
+    setData: setForm,
+    baseline,
+    ready: dataReady,
+  });
+  const {
+    fieldErrors,
+    clearFieldError,
+    clearAllErrors,
+    validateFields,
+    reportSaveError,
+  } = useAdminFormErrors();
 
   useEffect(() => {
+    setDataReady(false);
     loadData();
-  }, [id]);
+  }, [id, section]);
 
   const loadData = async () => {
     try {
       const locationsRes = await api.get<any>('/locations');
       setLocations(locationsRes.data?.items || []);
 
+      let serverForm = { ...emptyForm };
+
       if (!isNew && id) {
         const postRes = await api.get<any>(`${config.apiPath}/${id}`);
         const post = postRes.data;
-        setForm({
+        serverForm = {
           title: post.title || '',
           slug: post.slug || '',
           excerpt: post.excerpt || '',
@@ -139,8 +166,12 @@ export default function SectionPostEditor({ section }: { section: SectionKey }) 
           methodology: post.methodology || '',
           findingsSummary: post.findingsSummary || '',
           publicationUrl: post.publicationUrl || '',
-        });
+        };
       }
+
+      setForm(serverForm);
+      setBaseline(serverForm);
+      setDataReady(true);
     } catch (error: any) {
       toast.error('Failed to load data: ' + error.message);
     } finally {
@@ -163,18 +194,20 @@ export default function SectionPostEditor({ section }: { section: SectionKey }) 
   };
 
   const handleSave = async (publish = false) => {
-    if (!form.title.trim()) {
-      toast.error('Title is required');
+    const slug = generateSlug(form.slug || form.title);
+    const checks = collectFieldChecks([
+      { field: 'title', error: requiredField(form.title, 'Title') },
+      { field: 'slug', error: slugField(slug) },
+    ]);
+
+    if (!validateFields(checks)) {
+      toast.error('Please fix the highlighted fields before saving.');
       return;
     }
 
     try {
       setSaving(true);
-      const slug = generateSlug(form.slug || form.title);
-      if (!slug) {
-        toast.error('Slug must contain letters or numbers');
-        return;
-      }
+      clearAllErrors();
 
       const publishedDate = form.publishedDate
         ? new Date(form.publishedDate).toISOString()
@@ -216,9 +249,10 @@ export default function SectionPostEditor({ section }: { section: SectionKey }) 
         toast.success(`${config.label} post updated`);
       }
 
+      clearDraft();
       navigate(config.adminPath);
-    } catch (error: any) {
-      toast.error('Failed to save: ' + error.message);
+    } catch (error: unknown) {
+      reportSaveError(error, `Failed to save ${config.label} post. Please review the form and try again.`);
     } finally {
       setSaving(false);
     }
@@ -293,43 +327,63 @@ export default function SectionPostEditor({ section }: { section: SectionKey }) 
       </div>
 
       <div className="max-w-6xl mx-auto p-6">
+        <AdminFormDraftBanner
+          className="mb-4"
+          draftSavedAt={draftSavedAt}
+          hasDraft={hasDraft}
+          onDiscard={discardDraft}
+        />
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           <div className="lg:col-span-2 space-y-6">
+            <FormErrorSummary errors={fieldErrors} />
             <div className="bg-white rounded-lg border border-gray-200 p-6 space-y-4">
               <h2 className="text-sm font-semibold text-gray-700">Basic Information</h2>
-              <div>
-                <Label htmlFor="title">Title *</Label>
-                <Input id="title" value={form.title} onChange={(e) => handleTitleChange(e.target.value)} className="mt-1" />
-              </div>
-              <div>
-                <Label htmlFor="slug">Slug</Label>
+              <FormField label="Title" htmlFor="title" required error={fieldErrors.title}>
+                <Input
+                  id="title"
+                  value={form.title}
+                  onChange={(e) => {
+                    handleTitleChange(e.target.value);
+                    clearFieldError('title');
+                  }}
+                  className={fieldInputClass(Boolean(fieldErrors.title), 'mt-0')}
+                />
+              </FormField>
+              <FormField
+                label="URL slug"
+                htmlFor="slug"
+                required
+                hint="Auto-generated from the title for new posts."
+                error={fieldErrors.slug}
+              >
                 <Input
                   id="slug"
                   value={form.slug}
-                  onChange={(e) => setForm((f) => ({ ...f, slug: generateSlug(e.target.value) }))}
-                  className="mt-1"
+                  onChange={(e) => {
+                    setForm((f) => ({ ...f, slug: generateSlug(e.target.value) }));
+                    clearFieldError('slug');
+                  }}
+                  className={fieldInputClass(Boolean(fieldErrors.slug), 'mt-0')}
                 />
-              </div>
-              <div>
-                <Label htmlFor="excerpt">Short Description</Label>
+              </FormField>
+              <FormField label="Short description" htmlFor="excerpt" optional>
                 <Textarea
                   id="excerpt"
                   value={form.excerpt}
                   onChange={(e) => setForm((f) => ({ ...f, excerpt: e.target.value }))}
                   rows={3}
-                  className="mt-1"
+                  className="mt-0"
                 />
-              </div>
-              <div>
-                <Label htmlFor="summary">Summary</Label>
+              </FormField>
+              <FormField label="Summary" htmlFor="summary" optional>
                 <Textarea
                   id="summary"
                   value={form.summary}
                   onChange={(e) => setForm((f) => ({ ...f, summary: e.target.value }))}
                   rows={3}
-                  className="mt-1"
+                  className="mt-0"
                 />
-              </div>
+              </FormField>
             </div>
 
             {section === 'telehealth' && (
@@ -471,8 +525,14 @@ export default function SectionPostEditor({ section }: { section: SectionKey }) 
                       <div className="space-y-2">
                         <Input
                           value={block.url || ''}
-                          onChange={(e) => updateContentBlock(index, { url: e.target.value })}
-                          placeholder="YouTube or TikTok URL"
+                          onChange={(e) => {
+                            const url = e.target.value;
+                            updateContentBlock(index, {
+                              url,
+                              platform: url.includes('tiktok.com') ? 'tiktok' : 'youtube',
+                            });
+                          }}
+                          placeholder="https://www.youtube.com/watch?v=... or TikTok URL"
                         />
                         <Select
                           value={block.platform || 'youtube'}
@@ -488,6 +548,9 @@ export default function SectionPostEditor({ section }: { section: SectionKey }) 
                             <SelectItem value="tiktok">TikTok</SelectItem>
                           </SelectContent>
                         </Select>
+                        <p className="text-xs text-gray-500">
+                          YouTube and TikTok links are saved to the Videos library when published.
+                        </p>
                       </div>
                     )}
                   </div>

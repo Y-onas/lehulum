@@ -6,7 +6,8 @@ import { ApiError } from '../../shared/middleware/error.middleware.js';
 import {
   extractVideoEntriesFromBlocks,
   isPublishedStoryStatus,
-  syncLinkedVideos,
+  pruneOrphanSyncedVideos,
+  syncContentBlockVideos,
 } from '../videos/video-sync.service.js';
 import type { PoolClient } from 'pg';
 
@@ -88,10 +89,7 @@ export class StoriesService {
       });
     }
 
-    const entries = extractVideoEntriesFromBlocks(blocks || []);
-    if (entries.length === 0) return;
-
-    await syncLinkedVideos(entries, {
+    await syncContentBlockVideos(blocks || [], {
       title: input.title || story.title,
       locationId: input.locationId ?? story.location_id ?? null,
       published: isPublishedStoryStatus(input.status || story.status),
@@ -654,6 +652,8 @@ export class StoriesService {
     if (!result.rowCount || result.rowCount === 0) {
       throw new ApiError(404, 'Story not found or already deleted');
     }
+
+    await pruneOrphanSyncedVideos();
   }
 
   // Restore story from trash
@@ -680,6 +680,8 @@ export class StoriesService {
     if (!result.rowCount || result.rowCount === 0) {
       throw new ApiError(404, 'Story not found in trash');
     }
+
+    await pruneOrphanSyncedVideos();
   }
 
   // Duplicate story

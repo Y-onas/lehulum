@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { ArrowLeft, Save } from 'lucide-react';
 import { toast } from 'sonner';
@@ -14,6 +14,18 @@ import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
 import { useAdminAPI } from '@/lib/api-client';
+import FormErrorSummary from '@/components/admin/shared/FormErrorSummary';
+import FormField, { fieldInputClass } from '@/components/admin/shared/FormField';
+import AdminFormDraftBanner from '@/components/admin/shared/AdminFormDraftBanner';
+import { useAdminFormErrors } from '@/hooks/useAdminFormErrors';
+import { useAdminFormDraft } from '@/hooks/useAdminFormDraft';
+import { adminDraftId } from '@/lib/admin-form-draft';
+import {
+  requiredField,
+  positiveNumberField,
+  nonNegativeNumberField,
+  validateLinkedVideos,
+} from '@/lib/admin-form';
 
 interface LocationOption {
   id: string;
@@ -38,6 +50,13 @@ const emptyForm = {
   status: 'active',
 };
 
+const defaultLinkedVideos = (): LinkedVideoEntry[] => [{ url: '', caption: '', category: '' }];
+
+type CampaignDraftState = {
+  form: typeof emptyForm;
+  linkedVideos: LinkedVideoEntry[];
+};
+
 function responseItems(response: any): any[] {
   if (Array.isArray(response?.data)) return response.data;
   if (Array.isArray(response?.data?.items)) return response.data.items;
@@ -59,13 +78,43 @@ export default function CampaignEditor() {
   const [saving, setSaving] = useState(false);
   const [locations, setLocations] = useState<LocationOption[]>([]);
   const [form, setForm] = useState(emptyForm);
-  const [linkedVideos, setLinkedVideos] = useState<LinkedVideoEntry[]>([{ url: '', caption: '', category: '' }]);
+  const [linkedVideos, setLinkedVideos] = useState<LinkedVideoEntry[]>(defaultLinkedVideos);
+  const [baseline, setBaseline] = useState<CampaignDraftState | null>(null);
+  const [dataReady, setDataReady] = useState(false);
+
+  const draftPayload = useMemo(() => ({ form, linkedVideos }), [form, linkedVideos]);
+  const applyDraft = useCallback((payload: CampaignDraftState) => {
+    setForm(payload.form);
+    setLinkedVideos(payload.linkedVideos);
+  }, []);
+
+  const { draftSavedAt, hasDraft, discardDraft, clearDraft } = useAdminFormDraft({
+    draftId: adminDraftId('campaign', id),
+    data: draftPayload,
+    setData: applyDraft,
+    baseline,
+    ready: dataReady,
+  });
+  const {
+    fieldErrors,
+    clearFieldError,
+    clearAllErrors,
+    setErrors,
+    reportSaveError,
+  } = useAdminFormErrors();
 
   useEffect(() => {
+    setDataReady(false);
     loadLocations();
     if (!isNew && id) {
       loadCampaign(id);
+      return;
     }
+    const initial = { form: { ...emptyForm }, linkedVideos: defaultLinkedVideos() };
+    setForm(initial.form);
+    setLinkedVideos(initial.linkedVideos);
+    setBaseline(initial);
+    setDataReady(true);
   }, [id]);
 
   const loadLocations = async () => {
@@ -82,7 +131,7 @@ export default function CampaignEditor() {
       setLoading(true);
       const response = await api.get<any>(`/campaigns/${campaignId}`);
       const campaign = response.data;
-      setForm({
+      const loadedForm = {
         title: campaign.title || '',
         summary: campaign.summary || '',
         description: campaign.description || '',
@@ -96,8 +145,13 @@ export default function CampaignEditor() {
         endDate: toDateInput(campaign.end_date),
         featured: Boolean(campaign.featured),
         status: campaign.status || 'draft',
-      });
-      setLinkedVideos(linkedVideosFromApi(campaign.videos));
+      };
+      const loadedVideos = linkedVideosFromApi(campaign.videos);
+      const loaded = { form: loadedForm, linkedVideos: loadedVideos };
+      setForm(loadedForm);
+      setLinkedVideos(loadedVideos);
+      setBaseline(loaded);
+      setDataReady(true);
     } catch (error: any) {
       toast.error('Failed to load campaign: ' + error.message);
       navigate('/admin/campaigns');
@@ -107,23 +161,28 @@ export default function CampaignEditor() {
   };
 
   const handleSave = async () => {
-    if (!form.title.trim()) {
-      toast.error('Campaign title is required');
+    const errors: Record<string, string> = {};
+    const titleError = requiredField(form.title, 'Title');
+    if (titleError) errors.title = titleError;
+
+    const goalError = form.goalAmount
+      ? positiveNumberField(form.goalAmount, 'Goal amount')
+      : null;
+    if (goalError) errors.goalAmount = goalError;
+
+    const raisedError = nonNegativeNumberField(form.raisedAmountManual, 'Raised amount');
+    if (raisedError) errors.raisedAmountManual = raisedError;
+
+    Object.assign(errors, validateLinkedVideos(linkedVideos));
+
+    if (Object.keys(errors).length > 0) {
+      setErrors(errors);
+      toast.error('Please fix the highlighted fields before saving.');
       return;
     }
 
     const goalAmount = form.goalAmount ? Number(form.goalAmount) : undefined;
     const raisedAmountManual = form.raisedAmountManual ? Number(form.raisedAmountManual) : 0;
-
-    if (goalAmount !== undefined && (!Number.isFinite(goalAmount) || goalAmount <= 0)) {
-      toast.error('Goal amount must be greater than zero');
-      return;
-    }
-
-    if (!Number.isFinite(raisedAmountManual) || raisedAmountManual < 0) {
-      toast.error('Raised amount cannot be negative');
-      return;
-    }
 
     const payload = {
       title: form.title.trim(),
@@ -143,6 +202,7 @@ export default function CampaignEditor() {
 
     try {
       setSaving(true);
+      clearAllErrors();
       if (isNew) {
         await api.post<any>('/campaigns', payload);
         toast.success('Campaign created successfully');
@@ -150,9 +210,10 @@ export default function CampaignEditor() {
         await api.put<any>(`/campaigns/${id}`, payload);
         toast.success('Campaign updated successfully');
       }
+      clearDraft();
       navigate('/admin/campaigns');
-    } catch (error: any) {
-      toast.error('Failed to save campaign: ' + error.message);
+    } catch (error: unknown) {
+      reportSaveError(error, 'Failed to save campaign. Please review the form and try again.');
     } finally {
       setSaving(false);
     }
@@ -192,43 +253,50 @@ export default function CampaignEditor() {
       </div>
 
       <div className="max-w-6xl mx-auto p-6">
+        <AdminFormDraftBanner
+          className="mb-4"
+          draftSavedAt={draftSavedAt}
+          hasDraft={hasDraft}
+          onDiscard={discardDraft}
+        />
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           <div className="lg:col-span-2 space-y-6">
+            <FormErrorSummary errors={fieldErrors} />
             <div className="bg-white rounded-lg border border-gray-200 p-6">
               <h2 className="text-sm font-semibold text-gray-700 mb-4">Campaign Content</h2>
               <div className="space-y-4">
-                <div>
-                  <Label htmlFor="title">Title *</Label>
+                <FormField label="Title" htmlFor="title" required error={fieldErrors.title}>
                   <Input
                     id="title"
                     value={form.title}
-                    onChange={(e) => setForm({ ...form, title: e.target.value })}
+                    onChange={(e) => {
+                      setForm({ ...form, title: e.target.value });
+                      clearFieldError('title');
+                    }}
                     placeholder="Mobile ENT Clinic for Rural Communities"
-                    className="mt-1"
+                    className={fieldInputClass(Boolean(fieldErrors.title), 'mt-0')}
                   />
-                </div>
-                <div>
-                  <Label htmlFor="summary">Summary</Label>
+                </FormField>
+                <FormField label="Summary" htmlFor="summary" optional>
                   <Textarea
                     id="summary"
                     value={form.summary}
                     onChange={(e) => setForm({ ...form, summary: e.target.value })}
                     placeholder="Short campaign summary for cards and listings"
                     rows={3}
-                    className="mt-1"
+                    className="mt-0"
                   />
-                </div>
-                <div>
-                  <Label htmlFor="description">Description</Label>
+                </FormField>
+                <FormField label="Description" htmlFor="description" optional>
                   <Textarea
                     id="description"
                     value={form.description}
                     onChange={(e) => setForm({ ...form, description: e.target.value })}
                     placeholder="Full campaign description"
                     rows={8}
-                    className="mt-1"
+                    className="mt-0"
                   />
-                </div>
+                </FormField>
               </div>
             </div>
 
@@ -236,40 +304,43 @@ export default function CampaignEditor() {
               <h2 className="text-sm font-semibold text-gray-700 mb-4">Fundraising Details</h2>
               <div className="space-y-4">
                 <div className="grid sm:grid-cols-3 gap-4">
-                  <div>
-                    <Label htmlFor="goalAmount">Goal Amount</Label>
+                  <FormField label="Goal amount" htmlFor="goalAmount" optional error={fieldErrors.goalAmount}>
                     <Input
                       id="goalAmount"
                       type="number"
                       min="1"
                       step="0.01"
                       value={form.goalAmount}
-                      onChange={(e) => setForm({ ...form, goalAmount: e.target.value })}
-                      className="mt-1"
+                      onChange={(e) => {
+                        setForm({ ...form, goalAmount: e.target.value });
+                        clearFieldError('goalAmount');
+                      }}
+                      className={fieldInputClass(Boolean(fieldErrors.goalAmount), 'mt-0')}
                     />
-                  </div>
-                  <div>
-                    <Label htmlFor="raisedAmountManual">Raised Amount</Label>
+                  </FormField>
+                  <FormField label="Raised amount" htmlFor="raisedAmountManual" optional error={fieldErrors.raisedAmountManual}>
                     <Input
                       id="raisedAmountManual"
                       type="number"
                       min="0"
                       step="0.01"
                       value={form.raisedAmountManual}
-                      onChange={(e) => setForm({ ...form, raisedAmountManual: e.target.value })}
-                      className="mt-1"
+                      onChange={(e) => {
+                        setForm({ ...form, raisedAmountManual: e.target.value });
+                        clearFieldError('raisedAmountManual');
+                      }}
+                      className={fieldInputClass(Boolean(fieldErrors.raisedAmountManual), 'mt-0')}
                     />
-                  </div>
-                  <div>
-                    <Label htmlFor="currency">Currency</Label>
+                  </FormField>
+                  <FormField label="Currency" htmlFor="currency" optional>
                     <Input
                       id="currency"
                       maxLength={3}
                       value={form.currency}
                       onChange={(e) => setForm({ ...form, currency: e.target.value.toUpperCase() })}
-                      className="mt-1 uppercase"
+                      className="mt-0 uppercase"
                     />
-                  </div>
+                  </FormField>
                 </div>
                 <div className="grid sm:grid-cols-2 gap-4">
                   <div>
@@ -300,7 +371,7 @@ export default function CampaignEditor() {
               value={linkedVideos}
               onChange={setLinkedVideos}
               title="Campaign Videos"
-              description="YouTube links added here are saved to the video library and shown on the Videos page."
+              description="YouTube and TikTok links are saved to the video library and shown on the Videos page."
             />
           </div>
 

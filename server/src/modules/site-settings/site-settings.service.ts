@@ -3,6 +3,10 @@ import {
   DEFAULT_ABOUT_PAGE_CONFIG,
   mergeAboutPageConfig,
 } from './about-page.defaults.js';
+import {
+  DEFAULT_CONTACT_PAGE_CONFIG,
+  mergeContactPageConfig,
+} from './contact-page.defaults.js';
 
 const DEFAULT_ABOUT = {
   tagline: 'Access to Excellence',
@@ -27,6 +31,7 @@ function normalizeSettingsRow(settings: any) {
   return {
     ...settings,
     about_page_config: mergeAboutPageConfig(settings.about_page_config),
+    contact_page_config: mergeContactPageConfig(settings.contact_page_config),
   };
 }
 
@@ -83,12 +88,13 @@ export async function updateSiteSettings(data: any, updatedBy: string) {
     'about_history',
     'values',
     'about_page_config',
+    'contact_page_config',
   ];
 
   for (const field of allowedFields) {
     const camelField = field.replace(/_([a-z])/g, (_, letter) => letter.toUpperCase());
     if (data[camelField] !== undefined) {
-      if (['social_links', 'seo_defaults', 'about_page_config'].includes(field) && data[camelField]) {
+      if (['social_links', 'seo_defaults', 'about_page_config', 'contact_page_config'].includes(field) && data[camelField]) {
         fields.push(`${field} = $${paramIndex}`);
         params.push(JSON.stringify(data[camelField]));
       } else {

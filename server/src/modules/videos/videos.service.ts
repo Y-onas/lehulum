@@ -1,5 +1,6 @@
 import { query, queryOne } from '../../config/database.js';
-import { parseYouTubeUrl } from './youtube.service.js';
+import { parseVideoUrl } from './video-url.service.js';
+import { fetchTikTokThumbnail } from './tiktok.service.js';
 import { ApiError } from '../../shared/middleware/error.middleware.js';
 
 export async function createVideo(data: {
@@ -14,21 +15,25 @@ export async function createVideo(data: {
   published?: boolean;
   createdBy: string;
 }) {
-  // Parse YouTube URL
-  const parsed = parseYouTubeUrl(data.youtubeUrl);
+  const parsed = parseVideoUrl(data.youtubeUrl);
+  let thumbnailUrl = parsed.thumbnailUrl;
+  if (parsed.platform === 'tiktok' && !thumbnailUrl) {
+    thumbnailUrl = (await fetchTikTokThumbnail(parsed.sourceUrl)) || '';
+  }
 
   const id = `v-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
 
   await query(
     `INSERT INTO videos 
-     (id, youtube_url, youtube_video_id, thumbnail_url, title, description, caption, 
+     (id, youtube_url, youtube_video_id, platform, thumbnail_url, title, description, caption, 
       category, location_id, consent_confirmed, featured, published, created_by)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`,
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)`,
     [
       id,
-      data.youtubeUrl,
+      parsed.sourceUrl,
       parsed.videoId,
-      parsed.thumbnailUrl,
+      parsed.platform,
+      thumbnailUrl || null,
       data.title || null,
       data.description || null,
       data.caption || null,

@@ -15,10 +15,10 @@ const updateSettingsSchema = z.object({
   email: z.string().email().optional(),
   phone: z.string().max(50).optional(),
   address: z.string().optional(),
-  socialLinks: z.record(z.string()).optional(),
+  socialLinks: z.record(z.string(), z.string()).optional(),
   youtubeChannel: z.string().max(255).optional(),
   footerText: z.string().optional(),
-  seoDefaults: z.record(z.any()).optional(),
+  seoDefaults: z.record(z.string(), z.any()).optional(),
   tagline: z.string().max(500).optional(),
   motto: z.string().max(500).optional(),
   missionStatement: z.string().optional(),
@@ -43,6 +43,17 @@ const updateSettingsSchema = z.object({
       ctaTeamLink: z.string().max(500).optional(),
       ctaSupportLabel: z.string().max(200).optional(),
       ctaSupportLink: z.string().max(500).optional(),
+    })
+    .optional(),
+  contactPageConfig: z
+    .object({
+      heroImage: z.string().max(2000).optional(),
+      heroTitle: z.string().max(500).optional(),
+      heroHighlight: z.string().max(200).optional(),
+      sectionLabel: z.string().max(200).optional(),
+      heading: z.string().max(500).optional(),
+      intro: z.string().optional(),
+      infoNote: z.string().optional(),
     })
     .optional(),
 });

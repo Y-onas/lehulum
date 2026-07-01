@@ -12,6 +12,14 @@ const MANAGED_PAGES = [
     editPath: '/admin/pages/about',
     description: 'Mission, vision, story, values, and page copy',
   },
+  {
+    id: 'contact',
+    title: 'Contact Us',
+    slug: 'contact',
+    publicPath: '/contact',
+    editPath: '/admin/pages/contact',
+    description: 'Contact details, intro copy, and hero — same form as the public page',
+  },
 ] as const;
 
 export default function StaticPages() {

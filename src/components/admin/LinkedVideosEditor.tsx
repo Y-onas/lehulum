@@ -23,7 +23,7 @@ export default function LinkedVideosEditor({
   value,
   onChange,
   title = 'Videos',
-  description = 'Add YouTube links. Saved videos appear on the public Videos page.',
+  description = 'Add YouTube or TikTok links. Saved videos appear on the public Videos page.',
   defaultCategory = '',
 }: LinkedVideosEditorProps) {
   const entries = value.length > 0 ? value : [emptyEntry(defaultCategory)];
@@ -73,7 +73,7 @@ export default function LinkedVideosEditor({
             <Input
               value={entry.url}
               onChange={(e) => updateEntry(index, { url: e.target.value })}
-              placeholder="https://www.youtube.com/watch?v=..."
+              placeholder="https://www.youtube.com/watch?v=... or https://www.tiktok.com/@user/video/..."
             />
             <Input
               value={entry.caption}

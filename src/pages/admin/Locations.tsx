@@ -1,8 +1,14 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { Plus, Edit2, Trash2, MapPin, Star } from 'lucide-react';
 import { useAdminAPI } from '@/lib/api-client';
 import { toast } from 'sonner';
 import PageHeader from '@/components/admin/shared/PageHeader';
+import FormErrorSummary from '@/components/admin/shared/FormErrorSummary';
+import FormField, { fieldInputClass } from '@/components/admin/shared/FormField';
+import AdminFormDraftBanner from '@/components/admin/shared/AdminFormDraftBanner';
+import { useAdminFormErrors } from '@/hooks/useAdminFormErrors';
+import { useAdminFormDraft } from '@/hooks/useAdminFormDraft';
+import { coordinateField, requiredField } from '@/lib/admin-form';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -39,6 +45,26 @@ interface Location {
   story_count?: number;
 }
 
+const EMPTY_LOCATION_FORM = {
+  name: '',
+  region: '',
+  description: '',
+  latitude: '',
+  longitude: '',
+  featured: false,
+};
+
+function locationToForm(location: Location) {
+  return {
+    name: location.name,
+    region: location.region || '',
+    description: location.description || '',
+    latitude: location.latitude?.toString() || '',
+    longitude: location.longitude?.toString() || '',
+    featured: location.featured || false,
+  };
+}
+
 export default function Locations() {
   const api = useAdminAPI();
   const [locations, setLocations] = useState<Location[]>([]);
@@ -58,6 +84,26 @@ export default function Locations() {
     latitude: '',
     longitude: '',
     featured: false,
+  });
+  const {
+    fieldErrors,
+    clearFieldError,
+    clearAllErrors,
+    setErrors,
+    reportSaveError,
+  } = useAdminFormErrors();
+
+  const dialogBaseline = useMemo(() => {
+    if (!dialogOpen) return null;
+    return editingLocation ? locationToForm(editingLocation) : { ...EMPTY_LOCATION_FORM };
+  }, [dialogOpen, editingLocation]);
+
+  const { draftSavedAt, hasDraft, discardDraft, clearDraft } = useAdminFormDraft({
+    draftId: editingLocation ? `location:${editingLocation.id}` : 'location:new',
+    data: form,
+    setData: setForm,
+    baseline: dialogBaseline,
+    ready: dialogOpen && dialogBaseline !== null,
   });
 
   useEffect(() => {
@@ -86,6 +132,7 @@ export default function Locations() {
       longitude: '',
       featured: false,
     });
+    clearAllErrors();
     setShowAdvanced(false);
     setDialogOpen(true);
   };
@@ -106,13 +153,23 @@ export default function Locations() {
   };
 
   const handleSave = async () => {
-    if (!form.name.trim()) {
-      toast.error('Location name is required');
+    const errors: Record<string, string> = {};
+    const nameError = requiredField(form.name, 'Location name');
+    if (nameError) errors.name = nameError;
+    const latError = coordinateField(form.latitude, 'Latitude');
+    if (latError) errors.latitude = latError;
+    const lngError = coordinateField(form.longitude, 'Longitude');
+    if (lngError) errors.longitude = lngError;
+
+    if (Object.keys(errors).length > 0) {
+      setErrors(errors);
+      toast.error('Please fix the highlighted fields before saving.');
       return;
     }
 
     try {
       setSaving(true);
+      clearAllErrors();
       const payload = {
         name: form.name,
         region: form.region || undefined,
@@ -130,9 +187,10 @@ export default function Locations() {
         toast.success('Location created successfully');
       }
       setDialogOpen(false);
+      clearDraft();
       loadLocations();
-    } catch (error: any) {
-      toast.error('Failed to save: ' + error.message);
+    } catch (error: unknown) {
+      reportSaveError(error, 'Failed to save location. Please review the form and try again.');
     } finally {
       setSaving(false);
     }
@@ -282,39 +340,45 @@ export default function Locations() {
             <DialogTitle>{editingLocation ? 'Edit Location' : 'Create Location'}</DialogTitle>
           </DialogHeader>
           <div className="space-y-4 py-4">
+            <AdminFormDraftBanner
+              draftSavedAt={draftSavedAt}
+              hasDraft={hasDraft}
+              onDiscard={discardDraft}
+            />
+            <FormErrorSummary errors={fieldErrors} />
             <div className="grid grid-cols-2 gap-4">
-              <div>
-                <Label htmlFor="name">Name *</Label>
+              <FormField label="Name" htmlFor="name" required error={fieldErrors.name}>
                 <Input
                   id="name"
                   value={form.name}
-                  onChange={(e) => setForm({ ...form, name: e.target.value })}
+                  onChange={(e) => {
+                    setForm({ ...form, name: e.target.value });
+                    clearFieldError('name');
+                  }}
                   placeholder="e.g., Hawassa"
-                  className="mt-1"
+                  className={fieldInputClass(Boolean(fieldErrors.name), 'mt-0')}
                 />
-              </div>
-              <div>
-                <Label htmlFor="region">Region</Label>
+              </FormField>
+              <FormField label="Region" htmlFor="region" optional>
                 <Input
                   id="region"
                   value={form.region}
                   onChange={(e) => setForm({ ...form, region: e.target.value })}
                   placeholder="e.g., East Africa"
-                  className="mt-1"
+                  className="mt-0"
                 />
-              </div>
+              </FormField>
             </div>
-            <div>
-              <Label htmlFor="description">Description</Label>
+            <FormField label="Description" htmlFor="description" optional>
               <Textarea
                 id="description"
                 value={form.description}
                 onChange={(e) => setForm({ ...form, description: e.target.value })}
                 placeholder="Brief description of this location"
                 rows={3}
-                className="mt-1"
+                className="mt-0"
               />
-            </div>
+            </FormField>
             <div className="flex items-center justify-between">
               <div>
                 <Label htmlFor="featured">Featured Location</Label>

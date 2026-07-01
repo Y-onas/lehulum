@@ -1,8 +1,14 @@
 import { useState, useEffect } from 'react';
 import { useNavigate, useParams } from 'react-router';
-import { Save, Eye, ArrowLeft, Plus, Trash2, GripVertical } from 'lucide-react';
+import { Save, Eye, ArrowLeft, Plus, Trash2, GripVertical, ChevronUp, ChevronDown } from 'lucide-react';
 import { useAdminAPI } from '@/lib/api-client';
-import { ApiValidationError } from '@/lib/api-errors';
+import FormErrorSummary from '@/components/admin/shared/FormErrorSummary';
+import FormField, { fieldInputClass } from '@/components/admin/shared/FormField';
+import AdminFormDraftBanner from '@/components/admin/shared/AdminFormDraftBanner';
+import { useAdminFormErrors } from '@/hooks/useAdminFormErrors';
+import { useAdminFormDraft } from '@/hooks/useAdminFormDraft';
+import { adminDraftId } from '@/lib/admin-form-draft';
+import { collectFieldChecks, requiredField, slugField } from '@/lib/admin-form';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -41,6 +47,7 @@ interface Topic {
 }
 
 interface ContentBlock {
+  _editorId?: string;
   type: string;
   content?: string;
   author?: string;
@@ -81,6 +88,44 @@ interface StoryForm {
   impactStats: Array<{ number: string; label: string }>;
 }
 
+const EMPTY_STORY_FORM: StoryForm = {
+  title: '',
+  slug: '',
+  excerpt: '',
+  storyTypeId: '',
+  locationId: '',
+  authorName: '',
+  authorRole: '',
+  publishedDate: '',
+  readTimeMinutes: 5,
+  heroImageId: '',
+  cardImageId: '',
+  isFeatured: false,
+  status: 'draft',
+  patientConsentConfirmed: false,
+  seoTitle: '',
+  seoDescription: '',
+  topicIds: [],
+  contentBlocks: [],
+  impactStats: [],
+};
+
+function createBlockEditorId() {
+  return `block-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
+}
+
+function withEditorIds(blocks: ContentBlock[]): ContentBlock[] {
+  return blocks.map((block) => ({
+    ...block,
+    _editorId: block._editorId || createBlockEditorId(),
+  }));
+}
+
+function stripEditorId(block: ContentBlock): Omit<ContentBlock, '_editorId'> {
+  const { _editorId: _, ...rest } = block;
+  return rest;
+}
+
 function buildStoryPayload(form: StoryForm, slug: string, publish: boolean) {
   const publishedDate = form.publishedDate
     ? new Date(form.publishedDate).toISOString()
@@ -89,11 +134,12 @@ function buildStoryPayload(form: StoryForm, slug: string, publish: boolean) {
   const contentBlocks = form.contentBlocks
     .filter((block) => !(block.type === 'video' && !block.url?.trim()))
     .map((block) => {
-      if (block.type !== 'image') return block;
-      const next = { ...block };
-      if (!next.imageId?.trim()) delete next.imageId;
-      if (!next.imageUrl?.trim()) delete next.imageUrl;
-      return next;
+      const next = stripEditorId(block);
+      if (block.type !== 'image') return next;
+      const imageBlock = { ...next };
+      if (!imageBlock.imageId?.trim()) delete imageBlock.imageId;
+      if (!imageBlock.imageUrl?.trim()) delete imageBlock.imageUrl;
+      return imageBlock;
     });
 
   return {
@@ -131,30 +177,28 @@ export default function StoryEditor() {
   const [storyTypes, setStoryTypes] = useState<StoryType[]>([]);
   const [locations, setLocations] = useState<Location[]>([]);
   const [topics, setTopics] = useState<Topic[]>([]);
+  const {
+    fieldErrors,
+    clearFieldError,
+    clearAllErrors,
+    validateFields,
+    reportSaveError,
+  } = useAdminFormErrors();
 
-  const [form, setForm] = useState<StoryForm>({
-    title: '',
-    slug: '',
-    excerpt: '',
-    storyTypeId: '',
-    locationId: '',
-    authorName: '',
-    authorRole: '',
-    publishedDate: '',
-    readTimeMinutes: 5,
-    heroImageId: '',
-    cardImageId: '',
-    isFeatured: false,
-    status: 'draft',
-    patientConsentConfirmed: false,
-    seoTitle: '',
-    seoDescription: '',
-    topicIds: [],
-    contentBlocks: [],
-    impactStats: [],
+  const [form, setForm] = useState<StoryForm>(EMPTY_STORY_FORM);
+  const [dataReady, setDataReady] = useState(false);
+  const [baseline, setBaseline] = useState<StoryForm | null>(null);
+
+  const { draftSavedAt, hasDraft, discardDraft, clearDraft } = useAdminFormDraft({
+    draftId: adminDraftId('story', id),
+    data: form,
+    setData: setForm,
+    baseline,
+    ready: dataReady,
   });
 
   useEffect(() => {
+    setDataReady(false);
     loadData();
   }, [id]);
 
@@ -171,16 +215,13 @@ export default function StoryEditor() {
       setLocations(locationsRes.data?.items || []);
       setTopics(topicsRes.data?.items || []);
 
-      if (isNew && storyTypes.length > 0 && !form.storyTypeId) {
-        setForm((f) => ({ ...f, storyTypeId: storyTypes[0].id }));
-      }
+      let serverForm = EMPTY_STORY_FORM;
 
-      // Load story if editing
       if (!isNew && id) {
         const storyRes = await api.get<any>(`/stories/${id}`);
         const story = storyRes.data;
-        
-        setForm({
+
+        serverForm = {
           title: story.title || '',
           slug: story.slug || '',
           excerpt: story.excerpt || '',
@@ -200,10 +241,20 @@ export default function StoryEditor() {
           seoTitle: story.seoTitle || '',
           seoDescription: story.seoDescription || '',
           topicIds: story.topics?.map((t: any) => t.id) || [],
-          contentBlocks: story.contentBlocks || [],
+          contentBlocks: withEditorIds(story.contentBlocks || []),
           impactStats: story.impactStats || [],
-        });
+        };
+      } else {
+        const types = typesRes.data || [];
+        serverForm = {
+          ...EMPTY_STORY_FORM,
+          storyTypeId: types[0]?.id || '',
+        };
       }
+
+      setForm(serverForm);
+      setBaseline(serverForm);
+      setDataReady(true);
     } catch (error: any) {
       toast.error('Failed to load data: ' + error.message);
     } finally {
@@ -227,18 +278,20 @@ export default function StoryEditor() {
   };
 
   const handleSave = async (publish = false) => {
-    if (!form.title.trim()) {
-      toast.error('Title is required');
+    const slug = generateSlug(form.slug || form.title);
+    const checks = collectFieldChecks([
+      { field: 'title', error: requiredField(form.title, 'Title') },
+      { field: 'slug', error: slugField(slug) },
+    ]);
+
+    if (!validateFields(checks)) {
+      toast.error('Please fix the highlighted fields before saving.');
       return;
     }
 
     try {
       setSaving(true);
-      const slug = generateSlug(form.slug || form.title);
-      if (!slug) {
-        toast.error('Slug must contain letters or numbers');
-        return;
-      }
+      clearAllErrors();
       
       const payload = buildStoryPayload(form, slug, publish);
 
@@ -249,29 +302,28 @@ export default function StoryEditor() {
         if (!storyId) {
           console.error('No story ID in response:', response);
           toast.error('Story created but could not get ID');
+          clearDraft();
           navigate(listPath);
           return;
         }
         toast.success('Story created successfully');
+        clearDraft();
         navigate(listPath);
       } else {
         await api.put<any>(`/stories/${id}`, payload);
         toast.success('Story updated successfully');
+        clearDraft();
+        setBaseline(form);
       }
-    } catch (error: any) {
-      if (error instanceof ApiValidationError) {
-        const detail = error.details?.[0]?.message;
-        toast.error(detail ? `Failed to save: ${detail}` : error.message);
-      } else {
-        toast.error('Failed to save: ' + error.message);
-      }
+    } catch (error: unknown) {
+      reportSaveError(error, 'Failed to save story. Please review the form and try again.');
     } finally {
       setSaving(false);
     }
   };
 
   const addContentBlock = (type: string) => {
-    const newBlock: ContentBlock = { type };
+    const newBlock: ContentBlock = { type, _editorId: createBlockEditorId() };
     
     if (type === 'paragraph' || type === 'intro_paragraph') {
       newBlock.content = '';
@@ -317,6 +369,17 @@ export default function StoryEditor() {
       ...f,
       contentBlocks: f.contentBlocks.filter((_, i) => i !== index),
     }));
+  };
+
+  const moveContentBlock = (index: number, direction: 'up' | 'down') => {
+    setForm((f) => {
+      const targetIndex = direction === 'up' ? index - 1 : index + 1;
+      if (targetIndex < 0 || targetIndex >= f.contentBlocks.length) return f;
+
+      const next = [...f.contentBlocks];
+      [next[index], next[targetIndex]] = [next[targetIndex], next[index]];
+      return { ...f, contentBlocks: next };
+    });
   };
 
   const addImpactStat = () => {
@@ -423,47 +486,67 @@ export default function StoryEditor() {
 
       {/* Content */}
       <div className="max-w-6xl mx-auto p-6">
+        <AdminFormDraftBanner
+          className="mb-4"
+          draftSavedAt={draftSavedAt}
+          hasDraft={hasDraft}
+          onDiscard={discardDraft}
+        />
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          {/* Main Column */}
           <div className="lg:col-span-2 space-y-6">
+            <FormErrorSummary errors={fieldErrors} />
             {/* Basic Info */}
             <div className="bg-white rounded-lg border border-gray-200 p-6">
               <h2 className="text-sm font-semibold text-gray-700 mb-4">Basic Information</h2>
               
               <div className="space-y-4">
-                <div>
-                  <Label htmlFor="title">Title *</Label>
+                <FormField
+                  label="Title"
+                  htmlFor="title"
+                  required
+                  error={fieldErrors.title}
+                >
                   <Input
                     id="title"
                     value={form.title}
-                    onChange={(e) => handleTitleChange(e.target.value)}
+                    onChange={(e) => {
+                      handleTitleChange(e.target.value);
+                      clearFieldError('title');
+                    }}
                     placeholder="Enter story title"
-                    className="mt-1"
+                    className={fieldInputClass(Boolean(fieldErrors.title), 'mt-0')}
                   />
-                </div>
+                </FormField>
 
-                <div>
-                  <Label htmlFor="slug">Slug *</Label>
+                <FormField
+                  label="URL slug"
+                  htmlFor="slug"
+                  required
+                  hint="Used in the story URL. Auto-generated from the title for new stories."
+                  error={fieldErrors.slug}
+                >
                   <Input
                     id="slug"
                     value={form.slug}
-                    onChange={(e) => setForm(f => ({ ...f, slug: generateSlug(e.target.value) }))}
+                    onChange={(e) => {
+                      setForm(f => ({ ...f, slug: generateSlug(e.target.value) }));
+                      clearFieldError('slug');
+                    }}
                     placeholder="story-url-slug"
-                    className="mt-1"
+                    className={fieldInputClass(Boolean(fieldErrors.slug), 'mt-0')}
                   />
-                </div>
+                </FormField>
 
-                <div>
-                  <Label htmlFor="excerpt">Short Description</Label>
+                <FormField label="Short description" htmlFor="excerpt" optional>
                   <Textarea
                     id="excerpt"
                     value={form.excerpt}
                     onChange={(e) => setForm(f => ({ ...f, excerpt: e.target.value }))}
                     placeholder="Brief summary of the story"
                     rows={3}
-                    className="mt-1"
+                    className="mt-0"
                   />
-                </div>
+                </FormField>
               </div>
             </div>
 
@@ -509,20 +592,43 @@ export default function StoryEditor() {
 
               <div className="space-y-4">
                 {form.contentBlocks.map((block, index) => (
-                  <div key={index} className="border border-gray-200 rounded-lg p-4">
+                  <div key={block._editorId || index} className="border border-gray-200 rounded-lg p-4">
                     <div className="flex items-center justify-between mb-3">
                       <div className="flex items-center gap-2">
-                        <GripVertical size={16} className="text-gray-400" />
+                        <GripVertical size={16} className="text-gray-300" aria-hidden />
                         <span className="text-sm font-medium text-gray-700">
                           {block.type.replace('_', ' ').replace(/\b\w/g, l => l.toUpperCase())}
                         </span>
+                        <span className="text-xs text-gray-400">#{index + 1}</span>
                       </div>
-                      <button
-                        onClick={() => removeContentBlock(index)}
-                        className="text-red-500 hover:text-red-700"
-                      >
-                        <Trash2 size={16} />
-                      </button>
+                      <div className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => moveContentBlock(index, 'up')}
+                          disabled={index === 0}
+                          title="Move block up"
+                          className="p-1.5 rounded text-gray-500 hover:bg-gray-100 hover:text-gray-800 disabled:opacity-30 disabled:pointer-events-none"
+                        >
+                          <ChevronUp size={16} />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => moveContentBlock(index, 'down')}
+                          disabled={index === form.contentBlocks.length - 1}
+                          title="Move block down"
+                          className="p-1.5 rounded text-gray-500 hover:bg-gray-100 hover:text-gray-800 disabled:opacity-30 disabled:pointer-events-none"
+                        >
+                          <ChevronDown size={16} />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => removeContentBlock(index)}
+                          title="Remove block"
+                          className="p-1.5 rounded text-red-500 hover:bg-red-50 hover:text-red-700"
+                        >
+                          <Trash2 size={16} />
+                        </button>
+                      </div>
                     </div>
 
                     {(block.type === 'paragraph' || block.type === 'intro_paragraph') && (
@@ -593,7 +699,7 @@ export default function StoryEditor() {
                           placeholder="Video caption (optional)"
                         />
                         <p className="text-xs text-gray-500">
-                          YouTube links are also saved to the Videos library when the story is published.
+                          YouTube and TikTok links are saved to the Videos library when the story is published.
                         </p>
                       </div>
                     )}

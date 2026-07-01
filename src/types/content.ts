@@ -188,6 +188,7 @@ export interface DonationPackage {
 export interface Video extends BaseContent {
   title: string;
   youtubeUrl: string;
+  platform?: 'youtube' | 'tiktok';
   thumbnail: string;
   description: string;
   locationId?: string;
@@ -267,6 +268,16 @@ export interface HomepageConfig {
   partners: Partner[];
 }
 
+export interface ContactPageConfig {
+  heroImage: string;
+  heroTitle: string;
+  heroHighlight: string;
+  sectionLabel: string;
+  heading: string;
+  intro: string;
+  infoNote: string;
+}
+
 export interface AboutPageConfig {
   heroLabel: string;
   heroTitle: string;
@@ -305,6 +316,7 @@ export interface SiteSettings {
   aboutHistory: string;
   values: string[];
   aboutPage: AboutPageConfig;
+  contactPage: ContactPageConfig;
 }
 
 export interface AdminUser {

@@ -17,7 +17,11 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { parseBioSections } from '@/lib/format';
+import FormErrorSummary from '@/components/admin/shared/FormErrorSummary';
+import AdminFormDraftBanner from '@/components/admin/shared/AdminFormDraftBanner';
 import TeamBiographyEditor from '@/components/admin/TeamBiographyEditor';
+import { useAdminFormDraft } from '@/hooks/useAdminFormDraft';
+import { adminDraftId } from '@/lib/admin-form-draft';
 
 interface SocialLink {
   platform: string;
@@ -85,9 +89,19 @@ export default function TeamMemberEditor() {
   const [loading, setLoading] = useState(!isNew);
   const [saving, setSaving] = useState(false);
   const [form, setForm] = useState(emptyForm);
+  const [baseline, setBaseline] = useState<typeof emptyForm | null>(null);
+  const [dataReady, setDataReady] = useState(false);
   const [departments, setDepartments] = useState<TeamDepartmentOption[]>([]);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [bioEditorOpen, setBioEditorOpen] = useState(false);
+
+  const { draftSavedAt, hasDraft, discardDraft, clearDraft } = useAdminFormDraft({
+    draftId: adminDraftId('team-member', id),
+    data: form,
+    setData: setForm,
+    baseline,
+    ready: dataReady,
+  });
 
   useEffect(() => {
     const loadDepartments = async () => {
@@ -104,9 +118,15 @@ export default function TeamMemberEditor() {
   }, []);
 
   useEffect(() => {
+    setDataReady(false);
     if (!isNew && id) {
       loadMember(id);
+      return;
     }
+    const initial = { ...emptyForm, socialLinks: [] as SocialLink[] };
+    setForm(initial);
+    setBaseline(initial);
+    setDataReady(true);
   }, [id]);
 
   const loadMember = async (memberId: string) => {
@@ -114,7 +134,7 @@ export default function TeamMemberEditor() {
       setLoading(true);
       const response = await api.get<any>(`/team/${memberId}`);
       const member = response.data;
-      setForm({
+      const loaded = {
         name: member.name || '',
         role: member.role || '',
         specialty: member.specialty || '',
@@ -130,7 +150,10 @@ export default function TeamMemberEditor() {
         published: member.published !== false,
         sortOrder: member.sort_order?.toString() || '0',
         socialLinks: getSocialLinks(member),
-      });
+      };
+      setForm(loaded);
+      setBaseline(loaded);
+      setDataReady(true);
     } catch (error: any) {
       toast.error('Failed to load team member: ' + error.message);
       navigate('/admin/team');
@@ -195,6 +218,7 @@ export default function TeamMemberEditor() {
         await api.put<any>(`/team/${id}`, payload);
         toast.success('Team member updated successfully');
       }
+      clearDraft();
       navigate('/admin/team');
     } catch (error: unknown) {
       if (error instanceof ApiValidationError && error.details.length > 0) {
@@ -289,6 +313,13 @@ export default function TeamMemberEditor() {
       </div>
 
       <div className="max-w-6xl mx-auto p-6">
+        <AdminFormDraftBanner
+          className="mb-4"
+          draftSavedAt={draftSavedAt}
+          hasDraft={hasDraft}
+          onDiscard={discardDraft}
+        />
+        <FormErrorSummary errors={fieldErrors} className="mb-6" />
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           <div className="lg:col-span-2 space-y-6">
             <div className="bg-white rounded-lg border border-gray-200 p-6">

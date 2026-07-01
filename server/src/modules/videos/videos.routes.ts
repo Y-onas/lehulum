@@ -2,12 +2,12 @@ import { Router } from 'express';
 import { requireAuth } from '../auth/auth.middleware.js';
 import { requirePermission } from '../rbac/rbac.middleware.js';
 import * as videosService from './videos.service.js';
-import { parseYouTubeUrl } from './youtube.service.js';
+import { parseVideoUrl } from './video-url.service.js';
 import { logAuditAction } from '../audit-logs/audit-logs.service.js';
 
 const router = Router();
 
-// Parse YouTube URL (public endpoint for preview)
+// Parse YouTube or TikTok URL (public endpoint for preview)
 router.post('/parse-youtube-url', async (req, res, next) => {
   try {
     const { url } = req.body;
@@ -15,8 +15,16 @@ router.post('/parse-youtube-url', async (req, res, next) => {
       return res.status(400).json({ success: false, error: 'URL is required' });
     }
 
-    const parsed = parseYouTubeUrl(url);
-    return res.json({ success: true, data: parsed });
+    const parsed = parseVideoUrl(url);
+    return res.json({
+      success: true,
+      data: {
+        platform: parsed.platform,
+        videoId: parsed.videoId,
+        thumbnailUrl: parsed.thumbnailUrl,
+        embedUrl: parsed.embedUrl,
+      },
+    });
   } catch (error) {
     return next(error);
   }

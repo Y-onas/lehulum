@@ -2,10 +2,15 @@ import { useEffect, useMemo, useState } from 'react';
 import { Plus, Edit2, Trash2, Shapes } from 'lucide-react';
 import { toast } from 'sonner';
 import PageHeader from '@/components/admin/shared/PageHeader';
+import FormErrorSummary from '@/components/admin/shared/FormErrorSummary';
+import FormField, { fieldInputClass } from '@/components/admin/shared/FormField';
+import AdminFormDraftBanner from '@/components/admin/shared/AdminFormDraftBanner';
+import { useAdminFormErrors } from '@/hooks/useAdminFormErrors';
+import { useAdminFormDraft } from '@/hooks/useAdminFormDraft';
+import { requiredField } from '@/lib/admin-form';
 import { useAdminAPI } from '@/lib/api-client';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import {
   Dialog,
@@ -33,6 +38,8 @@ interface StoryType {
   icon?: string;
 }
 
+const EMPTY_STORY_TYPE_FORM = { name: '', slug: '', description: '', icon: '' };
+
 export default function StoryTypes() {
   const api = useAdminAPI();
   const [items, setItems] = useState<StoryType[]>([]);
@@ -50,6 +57,29 @@ export default function StoryTypes() {
     slug: '',
     description: '',
     icon: '',
+  });
+  const { fieldErrors, clearFieldError, clearAllErrors, setErrors, reportSaveError } =
+    useAdminFormErrors();
+
+  const dialogBaseline = useMemo(() => {
+    if (!dialogOpen) return null;
+    if (editing) {
+      return {
+        name: editing.name,
+        slug: editing.slug,
+        description: editing.description || '',
+        icon: editing.icon || '',
+      };
+    }
+    return { ...EMPTY_STORY_TYPE_FORM };
+  }, [dialogOpen, editing]);
+
+  const { draftSavedAt, hasDraft, discardDraft, clearDraft } = useAdminFormDraft({
+    draftId: editing ? `story-type:${editing.id}` : 'story-type:new',
+    data: form,
+    setData: setForm,
+    baseline: dialogBaseline,
+    ready: dialogOpen && dialogBaseline !== null,
   });
 
   const filtered = useMemo(
@@ -85,6 +115,7 @@ export default function StoryTypes() {
   const openCreate = () => {
     setEditing(null);
     setForm({ name: '', slug: '', description: '', icon: '' });
+    clearAllErrors();
     setDialogOpen(true);
   };
 
@@ -100,13 +131,16 @@ export default function StoryTypes() {
   };
 
   const handleSave = async () => {
-    if (!form.name.trim()) {
-      toast.error('Name is required');
+    const nameError = requiredField(form.name, 'Name');
+    if (nameError) {
+      setErrors({ name: nameError });
+      toast.error('Please fix the highlighted fields before saving.');
       return;
     }
 
     try {
       setSaving(true);
+      clearAllErrors();
       const payload = {
         name: form.name.trim(),
         slug: form.slug.trim() || undefined,
@@ -123,9 +157,10 @@ export default function StoryTypes() {
       }
 
       setDialogOpen(false);
+      clearDraft();
       await load();
-    } catch (error: any) {
-      toast.error('Failed to save: ' + error.message);
+    } catch (error: unknown) {
+      reportSaveError(error, 'Failed to save story type. Please review the form and try again.');
     } finally {
       setSaving(false);
     }
@@ -235,36 +270,42 @@ export default function StoryTypes() {
             <DialogTitle>{editing ? 'Edit Story Type' : 'Create Story Type'}</DialogTitle>
           </DialogHeader>
           <div className="space-y-4 py-2">
-            <div>
-              <Label htmlFor="name">Name *</Label>
+            <AdminFormDraftBanner
+              draftSavedAt={draftSavedAt}
+              hasDraft={hasDraft}
+              onDiscard={discardDraft}
+            />
+            <FormErrorSummary errors={fieldErrors} />
+            <FormField label="Name" htmlFor="name" required error={fieldErrors.name}>
               <Input
                 id="name"
                 value={form.name}
-                onChange={(e) => setForm((prev) => ({ ...prev, name: e.target.value }))}
+                onChange={(e) => {
+                  setForm((prev) => ({ ...prev, name: e.target.value }));
+                  clearFieldError('name');
+                }}
                 placeholder="e.g. Success Story"
-                className="mt-1"
+                className={fieldInputClass(Boolean(fieldErrors.name), 'mt-0')}
               />
-            </div>
-            <div>
-              <Label htmlFor="slug">Slug (optional)</Label>
+            </FormField>
+            <FormField label="Slug" htmlFor="slug" optional hint="Leave blank to auto-generate from the name.">
               <Input
                 id="slug"
                 value={form.slug}
                 onChange={(e) => setForm((prev) => ({ ...prev, slug: e.target.value }))}
                 placeholder="e.g. success-story"
-                className="mt-1"
+                className="mt-0"
               />
-            </div>
-            <div>
-              <Label htmlFor="description">Description</Label>
+            </FormField>
+            <FormField label="Description" htmlFor="description" optional>
               <Textarea
                 id="description"
                 value={form.description}
                 onChange={(e) => setForm((prev) => ({ ...prev, description: e.target.value }))}
                 rows={3}
-                className="mt-1"
+                className="mt-0"
               />
-            </div>
+            </FormField>
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setDialogOpen(false)} disabled={saving}>

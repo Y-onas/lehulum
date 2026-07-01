@@ -2,11 +2,14 @@ import { useEffect, useMemo, useState } from 'react';
 import { Plus, Ban, Edit2, Trash2, CheckCircle2, Users } from 'lucide-react';
 import { toast } from 'sonner';
 import PageHeader from '@/components/admin/shared/PageHeader';
+import FormErrorSummary from '@/components/admin/shared/FormErrorSummary';
+import FormField, { fieldInputClass } from '@/components/admin/shared/FormField';
+import { useAdminFormErrors } from '@/hooks/useAdminFormErrors';
+import { emailField, requiredField } from '@/lib/admin-form';
 import { useAdminAPI } from '@/lib/api-client';
 import { useConfirm } from '@/components/admin/shared/ConfirmProvider';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import {
   Dialog,
   DialogContent,
@@ -87,6 +90,8 @@ export default function AdminUsers() {
     roleId: '',
     status: 'active' as Exclude<AdminStatus, 'deleted'>,
   });
+  const { fieldErrors, clearFieldError, clearAllErrors, setErrors, reportSaveError } =
+    useAdminFormErrors();
 
   useEffect(() => {
     void loadData();
@@ -138,17 +143,27 @@ export default function AdminUsers() {
       email: '',
       roleId: roles[0]?.id || 'viewer',
     });
+    clearAllErrors();
     setCreateDialogOpen(true);
   };
 
   const handleCreate = async () => {
-    if (!createForm.name.trim() || !createForm.email.trim() || !createForm.roleId) {
-      toast.error('Name, email and role are required');
+    const errors: Record<string, string> = {};
+    const nameError = requiredField(createForm.name, 'Name');
+    if (nameError) errors.name = nameError;
+    const emailErr = emailField(createForm.email, true);
+    if (emailErr) errors.email = emailErr;
+    if (!createForm.roleId) errors.roleId = 'Role is required.';
+
+    if (Object.keys(errors).length > 0) {
+      setErrors(errors);
+      toast.error('Please fix the highlighted fields before saving.');
       return;
     }
 
     try {
       setSaving(true);
+      clearAllErrors();
       await api.post<any>('/admin', {
         name: createForm.name.trim(),
         email: createForm.email.trim(),
@@ -157,8 +172,8 @@ export default function AdminUsers() {
       toast.success('Admin access granted successfully');
       setCreateDialogOpen(false);
       await loadData();
-    } catch (error: any) {
-      toast.error('Failed to create admin user: ' + error.message);
+    } catch (error: unknown) {
+      reportSaveError(error, 'Failed to create admin user. Please review the form and try again.');
     } finally {
       setSaving(false);
     }
@@ -171,18 +186,27 @@ export default function AdminUsers() {
       roleId: user.role_id,
       status: user.status === 'deleted' ? 'suspended' : user.status,
     });
+    clearAllErrors();
     setEditDialogOpen(true);
   };
 
   const handleUpdate = async () => {
     if (!editingUser) return;
-    if (!editForm.name.trim() || !editForm.roleId) {
-      toast.error('Name and role are required');
+
+    const errors: Record<string, string> = {};
+    const nameError = requiredField(editForm.name, 'Name');
+    if (nameError) errors.name = nameError;
+    if (!editForm.roleId) errors.roleId = 'Role is required.';
+
+    if (Object.keys(errors).length > 0) {
+      setErrors(errors);
+      toast.error('Please fix the highlighted fields before saving.');
       return;
     }
 
     try {
       setSaving(true);
+      clearAllErrors();
       await api.put<any>(`/admin/${editingUser.id}`, {
         name: editForm.name.trim(),
         roleId: editForm.roleId,
@@ -192,8 +216,8 @@ export default function AdminUsers() {
       setEditDialogOpen(false);
       setEditingUser(null);
       await loadData();
-    } catch (error: any) {
-      toast.error('Failed to update admin user: ' + error.message);
+    } catch (error: unknown) {
+      reportSaveError(error, 'Failed to update admin user. Please review the form and try again.');
     } finally {
       setSaving(false);
     }
@@ -368,37 +392,47 @@ export default function AdminUsers() {
             <DialogTitle>Grant Admin Access</DialogTitle>
           </DialogHeader>
           <div className="space-y-4 py-2">
-            <div>
-              <Label htmlFor="create-name">Name *</Label>
+            <FormErrorSummary errors={fieldErrors} />
+            <FormField label="Name" htmlFor="create-name" required error={fieldErrors.name}>
               <Input
                 id="create-name"
                 value={createForm.name}
-                onChange={(e) => setCreateForm((prev) => ({ ...prev, name: e.target.value }))}
+                onChange={(e) => {
+                  setCreateForm((prev) => ({ ...prev, name: e.target.value }));
+                  clearFieldError('name');
+                }}
                 placeholder="e.g. Jane Doe"
-                className="mt-1"
+                className={fieldInputClass(Boolean(fieldErrors.name), 'mt-0')}
               />
-            </div>
-            <div>
-              <Label htmlFor="create-email">Email *</Label>
+            </FormField>
+            <FormField
+              label="Email"
+              htmlFor="create-email"
+              required
+              hint="Must match the Google account they will use to sign in. No password is set."
+              error={fieldErrors.email}
+            >
               <Input
                 id="create-email"
                 type="email"
                 value={createForm.email}
-                onChange={(e) => setCreateForm((prev) => ({ ...prev, email: e.target.value }))}
+                onChange={(e) => {
+                  setCreateForm((prev) => ({ ...prev, email: e.target.value }));
+                  clearFieldError('email');
+                }}
                 placeholder="jane@example.com"
-                className="mt-1"
+                className={fieldInputClass(Boolean(fieldErrors.email), 'mt-0')}
               />
-              <p className="mt-1 text-xs text-gray-500">
-                Must match the Google account they will use to sign in. No password is set.
-              </p>
-            </div>
-            <div>
-              <Label htmlFor="create-role">Role *</Label>
+            </FormField>
+            <FormField label="Role" htmlFor="create-role" required error={fieldErrors.roleId}>
               <select
                 id="create-role"
                 value={createForm.roleId}
-                onChange={(e) => setCreateForm((prev) => ({ ...prev, roleId: e.target.value }))}
-                className="mt-1 w-full px-3 py-2 border border-gray-200 rounded-md text-sm bg-white"
+                onChange={(e) => {
+                  setCreateForm((prev) => ({ ...prev, roleId: e.target.value }));
+                  clearFieldError('roleId');
+                }}
+                className={`mt-0 w-full px-3 py-2 border rounded-md text-sm bg-white ${fieldErrors.roleId ? 'border-red-400' : 'border-gray-200'}`}
               >
                 {roles.map((role) => (
                   <option key={role.id} value={role.id}>
@@ -406,7 +440,7 @@ export default function AdminUsers() {
                   </option>
                 ))}
               </select>
-            </div>
+            </FormField>
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setCreateDialogOpen(false)} disabled={saving}>
@@ -431,22 +465,27 @@ export default function AdminUsers() {
             <DialogTitle>Edit Admin User</DialogTitle>
           </DialogHeader>
           <div className="space-y-4 py-2">
-            <div>
-              <Label htmlFor="edit-name">Name *</Label>
+            <FormErrorSummary errors={fieldErrors} />
+            <FormField label="Name" htmlFor="edit-name" required error={fieldErrors.name}>
               <Input
                 id="edit-name"
                 value={editForm.name}
-                onChange={(e) => setEditForm((prev) => ({ ...prev, name: e.target.value }))}
-                className="mt-1"
+                onChange={(e) => {
+                  setEditForm((prev) => ({ ...prev, name: e.target.value }));
+                  clearFieldError('name');
+                }}
+                className={fieldInputClass(Boolean(fieldErrors.name), 'mt-0')}
               />
-            </div>
-            <div>
-              <Label htmlFor="edit-role">Role *</Label>
+            </FormField>
+            <FormField label="Role" htmlFor="edit-role" required error={fieldErrors.roleId}>
               <select
                 id="edit-role"
                 value={editForm.roleId}
-                onChange={(e) => setEditForm((prev) => ({ ...prev, roleId: e.target.value }))}
-                className="mt-1 w-full px-3 py-2 border border-gray-200 rounded-md text-sm bg-white"
+                onChange={(e) => {
+                  setEditForm((prev) => ({ ...prev, roleId: e.target.value }));
+                  clearFieldError('roleId');
+                }}
+                className={`mt-0 w-full px-3 py-2 border rounded-md text-sm bg-white ${fieldErrors.roleId ? 'border-red-400' : 'border-gray-200'}`}
               >
                 {roles.map((role) => (
                   <option key={role.id} value={role.id}>
@@ -454,9 +493,8 @@ export default function AdminUsers() {
                   </option>
                 ))}
               </select>
-            </div>
-            <div>
-              <Label htmlFor="edit-status">Status *</Label>
+            </FormField>
+            <FormField label="Status" htmlFor="edit-status" required>
               <select
                 id="edit-status"
                 value={editForm.status}
@@ -466,13 +504,13 @@ export default function AdminUsers() {
                     status: e.target.value as Exclude<AdminStatus, 'deleted'>,
                   }))
                 }
-                className="mt-1 w-full px-3 py-2 border border-gray-200 rounded-md text-sm bg-white"
+                className="mt-0 w-full px-3 py-2 border border-gray-200 rounded-md text-sm bg-white"
               >
                 <option value="active">Active</option>
                 <option value="invited">Invited</option>
                 <option value="suspended">Suspended</option>
               </select>
-            </div>
+            </FormField>
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setEditDialogOpen(false)} disabled={saving}>

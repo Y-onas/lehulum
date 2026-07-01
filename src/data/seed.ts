@@ -512,6 +512,17 @@ export const seedData: CMSData = {
       ctaSupportLabel: 'Support Our Mission',
       ctaSupportLink: '/campaigns',
     },
+    contactPage: {
+      heroImage: '/images/about-clinic.png',
+      heroTitle: '',
+      heroHighlight: '',
+      sectionLabel: 'Contact Us',
+      heading: "Let's Start a Conversation",
+      intro:
+        'Reach out to our team to request outreach, explore partnership, or ask about our work across African communities. We respond within 2–3 business days.',
+      infoNote:
+        'For media or patient story inquiries, please include "Media" in your message so we can route it to the right team.',
+    },
   },
 
   contactSubmissions: [],

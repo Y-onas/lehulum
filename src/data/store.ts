@@ -17,6 +17,7 @@ import type {
 import { emptyCMSData } from './emptyCMSData';
 import { mapSectionPost } from '@/lib/sectionPostMapper';
 import { mergeAboutPageConfig } from '@/lib/aboutPageDefaults';
+import { mergeContactPageConfig } from '@/lib/contactPageDefaults';
 
 const STORAGE_KEY = 'lehulum_cms_data';
 const STORAGE_VERSION = '3.5'; // Partner institutions update
@@ -459,6 +460,7 @@ export class ContentStore {
       // Transform backend data to match frontend structure
       const defaults = emptyCMSData.siteSettings;
       const aboutPage = mergeAboutPageConfig(settingsRes.data.about_page_config);
+      const contactPage = mergeContactPageConfig(settingsRes.data.contact_page_config);
       this.data = {
         siteSettings: {
           orgName: settingsRes.data.organization_name || defaults.orgName,
@@ -479,6 +481,7 @@ export class ContentStore {
           footerMarqueeWords: settingsRes.data.footer_marquee_words || [],
           footerLinks: settingsRes.data.footer_links || [],
           aboutPage,
+          contactPage,
         },
         campaigns: campaigns.map((campaign: any) => ({
           ...mapCampaign(campaign),
@@ -511,6 +514,9 @@ export class ContentStore {
           description: v.description || v.caption || '',
           published: Boolean(v.published),
           youtubeUrl: v.youtube_url || v.youtubeUrl || '',
+          platform:
+            v.platform ||
+            (String(v.youtube_url || v.youtubeUrl || '').includes('tiktok.com') ? 'tiktok' : 'youtube'),
           thumbnail: v.thumbnail_url || v.thumbnail || '',
           category: v.category || '',
           date: v.created_at || v.date || new Date().toISOString(),

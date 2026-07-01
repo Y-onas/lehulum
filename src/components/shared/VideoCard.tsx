@@ -1,91 +1,109 @@
 import { useState } from 'react';
 import type { Video } from '@/types/content';
-
-function ytId(url: string) {
-  const m = url.match(/(?:v=|youtu\.be\/)([^&]+)/);
-  return m?.[1] ?? '';
-}
+import VideoEmbed from '@/components/shared/VideoEmbed';
+import {
+  getVideoEmbedUrl,
+  getVideoFrameClass,
+  getYoutubeThumbnail,
+  resolveVideoPlatform,
+} from '@/lib/video-url';
 
 export default function VideoCard({ video, layout = 'grid' }: { video: Video; layout?: 'grid' | 'list' }) {
   const [playing, setPlaying] = useState(false);
-  const id = ytId(video.youtubeUrl);
+  const sourceUrl = video.youtubeUrl;
+  const platform = resolveVideoPlatform(sourceUrl, video.platform);
+  const embedUrl = getVideoEmbedUrl(sourceUrl, platform);
+  const thumbnail =
+    video.thumbnail ||
+    (platform === 'youtube' ? getYoutubeThumbnail(sourceUrl) : '');
+
+  const frameClass = getVideoFrameClass(platform, layout);
+
+  const player = playing ? (
+    <VideoEmbed
+      url={sourceUrl}
+      platform={platform}
+      title={video.title}
+      layout={layout}
+      autoplay={platform === 'youtube'}
+      frameless
+    />
+  ) : null;
+
+  const thumbButton = (
+    <button
+      onClick={() => setPlaying(true)}
+      className="relative block h-full w-full"
+      aria-label={`Play ${video.title}`}
+    >
+      {thumbnail ? (
+        <img
+          src={thumbnail}
+          alt={video.title}
+          className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+          loading="lazy"
+        />
+      ) : (
+        <div className="flex h-full w-full items-center justify-center bg-[#111] text-sm font-medium text-white">
+          {platform === 'tiktok' ? 'TikTok' : 'Video'}
+        </div>
+      )}
+      <div className="absolute inset-0 flex items-center justify-center bg-black/30 transition-colors group-hover:bg-black/40">
+        <div
+          className={`flex items-center justify-center rounded-full bg-[#F5C400] ${
+            layout === 'list' ? 'h-12 w-12' : 'h-16 w-16'
+          }`}
+        >
+          <div
+            className={`ml-1 h-0 w-0 border-b-transparent border-l-white border-t-transparent ${
+              layout === 'list'
+                ? 'border-b-[8px] border-l-[14px] border-t-[8px]'
+                : 'border-b-[10px] border-l-[18px] border-t-[10px]'
+            }`}
+          />
+        </div>
+      </div>
+    </button>
+  );
+
+  const frame = (
+    <div className={frameClass}>
+      {playing && embedUrl ? player : thumbButton}
+    </div>
+  );
+
+  const metaLine = `${video.category ? `${video.category} · ` : ''}${
+    platform === 'tiktok' ? 'TikTok' : 'YouTube'
+  } · ${new Date(video.date || video.createdAt).toLocaleDateString()}`;
 
   if (layout === 'list') {
     return (
-      <article className="group flex gap-6 items-start">
-        <div className="relative rounded-lg overflow-hidden aspect-video bg-black w-80 flex-shrink-0">
-          {playing ? (
-            <iframe
-              src={`https://www.youtube.com/embed/${id}?autoplay=1`}
-              title={video.title}
-              className="w-full h-full"
-              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-              allowFullScreen
-            />
-          ) : (
-            <button
-              onClick={() => setPlaying(true)}
-              className="relative w-full h-full block"
-              aria-label={`Play ${video.title}`}
-            >
-              <img
-                src={video.thumbnail}
-                alt={video.title}
-                className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                loading="lazy"
-              />
-              <div className="absolute inset-0 flex items-center justify-center bg-black/30 group-hover:bg-black/40 transition-colors">
-                <div className="w-12 h-12 rounded-full bg-[#F5C400] flex items-center justify-center">
-                  <div className="w-0 h-0 border-t-[8px] border-t-transparent border-l-[14px] border-l-white border-b-[8px] border-b-transparent ml-1" />
-                </div>
-              </div>
-            </button>
-          )}
-        </div>
+      <article className="group flex items-start gap-6">
+        {frame}
         <div>
-          <h3 className="text-xl font-semibold group-hover:text-[#F5C400] transition-colors mb-2">{video.title}</h3>
-          <p className="text-sm text-[#333333] mb-3">{video.category} · {new Date(video.date || video.created_at).toLocaleDateString()}</p>
-          {video.description && (
-            <p className="text-gray-600 line-clamp-2">{video.description}</p>
-          )}
+          <h3 className="mb-2 text-xl font-semibold transition-colors group-hover:text-[#F5C400]">
+            {video.title}
+          </h3>
+          <p className="mb-3 text-sm text-[#333333]">{metaLine}</p>
+          {video.description && <p className="line-clamp-2 text-gray-600">{video.description}</p>}
         </div>
       </article>
     );
   }
 
   return (
-    <article className="group">
-      <div className="relative rounded-2xl overflow-hidden aspect-video bg-black">
-        {playing ? (
-          <iframe
-            src={`https://www.youtube.com/embed/${id}?autoplay=1`}
-            title={video.title}
-            className="w-full h-full"
-            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-            allowFullScreen
-          />
-        ) : (
-          <button
-            onClick={() => setPlaying(true)}
-            className="relative w-full h-full block"
-            aria-label={`Play ${video.title}`}
-          >
-            <img
-              src={video.thumbnail}
-              alt={video.title}
-              className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-              loading="lazy"
-            />
-            <div className="absolute inset-0 flex items-center justify-center bg-black/30 group-hover:bg-black/40 transition-colors">
-              <div className="w-16 h-16 rounded-full bg-[#F5C400] flex items-center justify-center">
-                <div className="w-0 h-0 border-t-[10px] border-t-transparent border-l-[18px] border-l-white border-b-[10px] border-b-transparent ml-1" />
-              </div>
-            </div>
-          </button>
-        )}
+    <article className={`group ${platform === 'tiktok' ? 'flex flex-col items-center' : ''}`}>
+      {frame}
+      <h3
+        className={`mt-4 font-semibold transition-colors group-hover:text-[#F5C400] ${
+          platform === 'tiktok' ? 'w-full max-w-[325px] text-center' : ''
+        }`}
+      >
+        {video.title}
+      </h3>
+      <div className={`mt-1 text-sm text-[#333333] ${platform === 'tiktok' ? 'w-full max-w-[325px] text-center' : ''}`}>
+        {metaLine}
       </div>
-      <h3 className="mt-4 font-semibold group-hover:text-[#F5C400] transition-colors">{video.title}</h3>
-      <p className="text-sm text-[#333333] mt-1">{video.category} · {new Date(video.date || video.created_at).toLocaleDateString()}</p>
     </article>
   );
 }

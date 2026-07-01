@@ -1,12 +1,17 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Plus, Edit2, Trash2, Building2 } from 'lucide-react';
 import { Link } from 'react-router';
 import { useAdminAPI } from '@/lib/api-client';
 import { toast } from 'sonner';
 import PageHeader from '@/components/admin/shared/PageHeader';
+import FormErrorSummary from '@/components/admin/shared/FormErrorSummary';
+import FormField, { fieldInputClass } from '@/components/admin/shared/FormField';
+import AdminFormDraftBanner from '@/components/admin/shared/AdminFormDraftBanner';
+import { useAdminFormErrors } from '@/hooks/useAdminFormErrors';
+import { useAdminFormDraft } from '@/hooks/useAdminFormDraft';
+import { requiredField } from '@/lib/admin-form';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import {
   Dialog,
@@ -35,6 +40,8 @@ interface TeamDepartmentRow {
   member_count?: number;
 }
 
+const EMPTY_DEPARTMENT_FORM = { name: '', description: '', sortOrder: '0' };
+
 export default function TeamDepartments() {
   const api = useAdminAPI();
   const [departments, setDepartments] = useState<TeamDepartmentRow[]>([]);
@@ -50,6 +57,28 @@ export default function TeamDepartments() {
     name: '',
     description: '',
     sortOrder: '0',
+  });
+  const { fieldErrors, clearFieldError, clearAllErrors, setErrors, reportSaveError } =
+    useAdminFormErrors();
+
+  const dialogBaseline = useMemo(() => {
+    if (!dialogOpen) return null;
+    if (editingDepartment) {
+      return {
+        name: editingDepartment.name,
+        description: editingDepartment.description || '',
+        sortOrder: editingDepartment.sort_order?.toString() || '0',
+      };
+    }
+    return { ...EMPTY_DEPARTMENT_FORM };
+  }, [dialogOpen, editingDepartment]);
+
+  const { draftSavedAt, hasDraft, discardDraft, clearDraft } = useAdminFormDraft({
+    draftId: editingDepartment ? `team-department:${editingDepartment.id}` : 'team-department:new',
+    data: form,
+    setData: setForm,
+    baseline: dialogBaseline,
+    ready: dialogOpen && dialogBaseline !== null,
   });
 
   useEffect(() => {
@@ -71,6 +100,7 @@ export default function TeamDepartments() {
   const handleCreate = () => {
     setEditingDepartment(null);
     setForm({ name: '', description: '', sortOrder: '0' });
+    clearAllErrors();
     setDialogOpen(true);
   };
 
@@ -85,8 +115,10 @@ export default function TeamDepartments() {
   };
 
   const handleSave = async () => {
-    if (!form.name.trim()) {
-      toast.error('Department name is required');
+    const nameError = requiredField(form.name, 'Department name');
+    if (nameError) {
+      setErrors({ name: nameError });
+      toast.error('Please fix the highlighted fields before saving.');
       return;
     }
 
@@ -98,6 +130,7 @@ export default function TeamDepartments() {
 
     try {
       setSaving(true);
+      clearAllErrors();
       if (editingDepartment) {
         await api.put<any>(`/team-departments/${editingDepartment.id}`, payload);
         toast.success('Department updated');
@@ -106,9 +139,10 @@ export default function TeamDepartments() {
         toast.success('Department created');
       }
       setDialogOpen(false);
+      clearDraft();
       loadDepartments();
-    } catch (error: any) {
-      toast.error('Failed to save: ' + error.message);
+    } catch (error: unknown) {
+      reportSaveError(error, 'Failed to save department. Please review the form and try again.');
     } finally {
       setSaving(false);
     }
@@ -243,38 +277,44 @@ export default function TeamDepartments() {
             <DialogTitle>{editingDepartment ? 'Edit Department' : 'Add Department'}</DialogTitle>
           </DialogHeader>
           <div className="space-y-4 py-4">
-            <div>
-              <Label htmlFor="name">Name *</Label>
+            <AdminFormDraftBanner
+              draftSavedAt={draftSavedAt}
+              hasDraft={hasDraft}
+              onDiscard={discardDraft}
+            />
+            <FormErrorSummary errors={fieldErrors} />
+            <FormField label="Name" htmlFor="name" required error={fieldErrors.name}>
               <Input
                 id="name"
                 value={form.name}
-                onChange={(e) => setForm({ ...form, name: e.target.value })}
+                onChange={(e) => {
+                  setForm({ ...form, name: e.target.value });
+                  clearFieldError('name');
+                }}
                 placeholder="e.g., ENT Specialists"
-                className="mt-1"
+                className={fieldInputClass(Boolean(fieldErrors.name), 'mt-0')}
               />
-            </div>
-            <div>
-              <Label htmlFor="description">Description</Label>
+            </FormField>
+            <FormField label="Description" htmlFor="description" optional>
               <Textarea
                 id="description"
                 value={form.description}
                 onChange={(e) => setForm({ ...form, description: e.target.value })}
                 placeholder="Brief description for this department"
                 rows={3}
-                className="mt-1"
+                className="mt-0"
               />
-            </div>
-            <div>
-              <Label htmlFor="sortOrder">Sort order</Label>
+            </FormField>
+            <FormField label="Sort order" htmlFor="sortOrder" optional>
               <Input
                 id="sortOrder"
                 type="number"
                 min={0}
                 value={form.sortOrder}
                 onChange={(e) => setForm({ ...form, sortOrder: e.target.value })}
-                className="mt-1"
+                className="mt-0"
               />
-            </div>
+            </FormField>
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setDialogOpen(false)} disabled={saving}>
