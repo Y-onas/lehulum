@@ -1,87 +1,268 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router';
-import { Plus, ArrowRight, Shield, ImageIcon, FileText, AlertTriangle } from 'lucide-react';
-import { articles, dashboardKPIs, criticalActionItems, auditLog, statusColors } from '@/data/demoData';
+import { Plus, ArrowRight, Shield, ImageIcon, FileText, AlertTriangle, Loader2 } from 'lucide-react';
+import { statusColors } from '@/data/demoData';
 import { useAdminAPI } from '@/lib/api-client';
+import { formatCurrency, timeAgo } from '@/lib/format';
 
-type ArticleStatus = 'draft' | 'in_review' | 'medical_review' | 'approved' | 'scheduled' | 'published' | 'archived';
+interface StoryRow {
+  id: string;
+  title: string;
+  status: string;
+  storyTypeName?: string;
+  locationName?: string;
+  authorName?: string;
+  publishedDate?: string;
+  updatedAt: string;
+  patientConsentConfirmed?: boolean;
+  seoTitle?: string;
+  seoDescription?: string;
+}
+
+interface CampaignRow {
+  id: string;
+  title: string;
+  status: string;
+  raised_amount_manual?: string | number;
+  currency?: string;
+  package_count?: string | number;
+}
+
+interface ContactRow {
+  id: string;
+  status: string;
+}
+
+interface MediaRow {
+  id: string;
+  secure_url?: string;
+  secureUrl?: string;
+  url?: string;
+  alt_text?: string;
+}
+
+interface AuditRow {
+  id: string;
+  actor_email: string;
+  action: string;
+  entity_type: string;
+  created_at: string;
+}
+
+type StoryStatus = 'draft' | 'scheduled' | 'published' | 'archived';
+
+const pipelineStatuses: { status: StoryStatus; label: string }[] = [
+  { status: 'draft', label: 'DRAFT' },
+  { status: 'scheduled', label: 'SCHEDULED' },
+  { status: 'published', label: 'PUBLISHED' },
+  { status: 'archived', label: 'ARCHIVED' },
+];
 
 const statusLabels: Record<string, string> = {
   draft: 'DRAFT',
-  in_review: 'IN REVIEW',
-  medical_review: 'MEDICAL REVIEW',
-  approved: 'APPROVED',
   scheduled: 'SCHEDULED',
   published: 'PUBLISHED',
   archived: 'ARCHIVED',
 };
 
+function asNumber(value: unknown) {
+  const n = Number(value ?? 0);
+  return Number.isFinite(n) ? n : 0;
+}
+
+function mediaUrl(item: MediaRow) {
+  return item.secure_url || item.secureUrl || item.url || '';
+}
+
 export default function Dashboard() {
   const navigate = useNavigate();
   const api = useAdminAPI();
-  const [mediaItems, setMediaItems] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [stories, setStories] = useState<StoryRow[]>([]);
+  const [campaigns, setCampaigns] = useState<CampaignRow[]>([]);
+  const [contacts, setContacts] = useState<ContactRow[]>([]);
+  const [mediaItems, setMediaItems] = useState<MediaRow[]>([]);
+  const [auditLog, setAuditLog] = useState<AuditRow[]>([]);
 
   useEffect(() => {
-    loadMedia();
-  }, []);
+    let cancelled = false;
 
-  const loadMedia = async () => {
-    try {
-      const response = await api.get<any>('/media?limit=6');
-      setMediaItems(Array.isArray(response.data) ? response.data : []);
-    } catch (error) {
-      console.error('Failed to load dashboard media:', error);
+    async function load() {
+      try {
+        setLoading(true);
+        const [storiesRes, campaignsRes, contactsRes, mediaRes, auditRes] = await Promise.all([
+          api.get<any>('/stories?limit=100&page=1'),
+          api.get<any>('/campaigns?limit=100'),
+          api.get<any>('/contact/admin/submissions?limit=100'),
+          api.get<any>('/media?limit=100'),
+          api.get<any>('/audit-logs?limit=6'),
+        ]);
+
+        if (cancelled) return;
+
+        setStories(storiesRes?.data?.items || []);
+        setCampaigns(Array.isArray(campaignsRes?.data) ? campaignsRes.data : []);
+        setContacts(Array.isArray(contactsRes?.data) ? contactsRes.data : []);
+        setMediaItems(Array.isArray(mediaRes?.data) ? mediaRes.data : []);
+        setAuditLog(Array.isArray(auditRes?.data) ? auditRes.data : []);
+      } catch (error) {
+        console.error('Failed to load dashboard:', error);
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
     }
-  };
 
-  // Group articles by status for the pipeline
-  const pipelineGroups = [
-    { status: 'draft' as ArticleStatus, label: 'DRAFT', count: 2 },
-    { status: 'in_review' as ArticleStatus, label: 'IN REVIEW', count: 2 },
-    { status: 'medical_review' as ArticleStatus, label: 'MEDICAL REVIEW', count: 3 },
-    { status: 'approved' as ArticleStatus, label: 'APPROVED', count: 1 },
-    { status: 'scheduled' as ArticleStatus, label: 'SCHEDULED', count: 1 },
-    { status: 'published' as ArticleStatus, label: 'PUBLISHED', count: 1 },
-  ];
+    void load();
+    return () => {
+      cancelled = true;
+    };
+  }, [api]);
 
-  const getArticlesByStatus = (status: ArticleStatus) =>
-    articles.filter((a) => a.status === status);
+  const published = stories.filter((s) => s.status === 'published').length;
+  const drafts = stories.filter((s) => s.status === 'draft').length;
+  const consentPending = stories.filter(
+    (s) => !s.patientConsentConfirmed && s.status !== 'archived'
+  ).length;
+  const activeCampaigns = campaigns.filter((c) => c.status === 'active').length;
+  const totalDonations = campaigns.reduce((sum, c) => sum + asNumber(c.raised_amount_manual), 0);
+  const newInquiries = contacts.filter((c) => c.status === 'new').length;
 
-  const recentArticles = articles.slice(0, 6);
+  const publishedThisWeek = useMemo(() => {
+    const weekAgo = Date.now() - 7 * 24 * 60 * 60 * 1000;
+    return stories.filter((s) => {
+      if (s.status !== 'published' || !s.publishedDate) return false;
+      return new Date(s.publishedDate).getTime() >= weekAgo;
+    }).length;
+  }, [stories]);
+
+  const consentIssues = consentPending;
+  const altMissing = mediaItems.filter((m) => !m.alt_text?.trim()).length;
+  const seoMissing = stories.filter(
+    (s) => s.status !== 'archived' && !s.seoDescription?.trim()
+  ).length;
+  const campaignsWithoutPackages = campaigns.filter(
+    (c) => c.status === 'active' && asNumber(c.package_count) === 0
+  );
+
+  const criticalItems = useMemo(() => {
+    const items: {
+      id: string;
+      type: 'consent' | 'alt_text' | 'seo' | 'campaign';
+      message: string;
+      detail: string;
+      action: string;
+      href: string;
+    }[] = [];
+
+    if (consentIssues > 0) {
+      items.push({
+        id: 'consent',
+        type: 'consent',
+        message: `${consentIssues} patient ${consentIssues === 1 ? 'story needs' : 'stories need'} consent confirmation`,
+        detail: 'Required before publishing patient stories.',
+        action: 'Resolve',
+        href: '/admin/stories',
+      });
+    }
+    if (altMissing > 0) {
+      items.push({
+        id: 'alt',
+        type: 'alt_text',
+        message: `${altMissing} uploaded ${altMissing === 1 ? 'image is' : 'images are'} missing alt text`,
+        detail: 'Add alt text in the media library for accessibility.',
+        action: 'Bulk edit',
+        href: '/admin/media',
+      });
+    }
+    if (seoMissing > 0) {
+      items.push({
+        id: 'seo',
+        type: 'seo',
+        message: `${seoMissing} ${seoMissing === 1 ? 'story is' : 'stories are'} missing SEO descriptions`,
+        detail: 'Open the story editor and add a meta description.',
+        action: 'Review',
+        href: '/admin/stories',
+      });
+    }
+    if (campaignsWithoutPackages.length > 0) {
+      const first = campaignsWithoutPackages[0];
+      items.push({
+        id: 'campaign',
+        type: 'campaign',
+        message: `${campaignsWithoutPackages.length} active ${campaignsWithoutPackages.length === 1 ? 'campaign has' : 'campaigns have'} no donation package`,
+        detail: first.title
+          ? `${first.title} needs at least one package attached.`
+          : 'Attach a donation package to active campaigns.',
+        action: 'Open campaign',
+        href: `/admin/campaigns/${first.id}/edit`,
+      });
+    }
+
+    return items;
+  }, [consentIssues, altMissing, seoMissing, campaignsWithoutPackages]);
+
+  const recentStories = useMemo(
+    () =>
+      [...stories]
+        .sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime())
+        .slice(0, 6),
+    [stories]
+  );
+
+  const getStoriesByStatus = (status: StoryStatus) =>
+    stories.filter((s) => s.status === status);
+
+  const totalPipeline = stories.length;
+
+  if (loading) {
+    return (
+      <div className="p-4 lg:p-6 flex items-center justify-center min-h-[50vh]">
+        <Loader2 className="animate-spin text-gray-400" size={32} />
+      </div>
+    );
+  }
 
   return (
     <div className="p-4 lg:p-6">
       <div className="flex flex-col xl:flex-row gap-6">
-        {/* Article Pipeline - Left Panel */}
+        {/* Story pipeline — left panel */}
         <div className="hidden xl:block w-[260px] flex-shrink-0">
           <div className="flex items-center justify-between mb-3">
-            <h2 className="text-[10px] font-semibold text-gray-500 uppercase tracking-wider">Article Pipeline</h2>
-            <span className="text-[10px] text-gray-400">10</span>
+            <h2 className="text-[10px] font-semibold text-gray-500 uppercase tracking-wider">
+              Story pipeline
+            </h2>
+            <span className="text-[10px] text-gray-400">{totalPipeline}</span>
           </div>
           <div className="space-y-3">
-            {pipelineGroups.map((group) => {
-              const groupArticles = getArticlesByStatus(group.status);
+            {pipelineStatuses.map((group) => {
+              const groupStories = getStoriesByStatus(group.status);
               return (
                 <div key={group.status}>
                   <div className="flex items-center gap-1.5 mb-1.5">
                     <span className="text-[10px] font-semibold text-gray-500 uppercase">
                       {group.label}
                     </span>
-                    <span className="text-[10px] text-gray-400">({group.count})</span>
+                    <span className="text-[10px] text-gray-400">({groupStories.length})</span>
                   </div>
                   <div className="space-y-1.5">
-                    {groupArticles.map((article) => (
+                    {groupStories.slice(0, 4).map((story) => (
                       <button
-                        key={article.id}
-                        onClick={() => navigate(`/admin/articles/${article.id}`)}
+                        key={story.id}
+                        type="button"
+                        onClick={() => navigate(`/admin/stories/${story.id}/edit`)}
                         className="w-full text-left p-2.5 bg-white rounded-md border border-gray-100 hover:border-gray-300 transition-colors group"
                       >
                         <div className="text-[11px] font-medium text-gray-800 line-clamp-2 leading-tight">
-                          {article.title}
+                          {story.title}
                         </div>
-                        <div className="text-[10px] text-gray-400 mt-1">{article.lastUpdated}</div>
+                        <div className="text-[10px] text-gray-400 mt-1">
+                          {timeAgo(story.updatedAt)}
+                        </div>
                       </button>
                     ))}
+                    {groupStories.length === 0 && (
+                      <p className="text-[10px] text-gray-400 px-1">None</p>
+                    )}
                   </div>
                 </div>
               );
@@ -89,47 +270,59 @@ export default function Dashboard() {
           </div>
         </div>
 
-        {/* Main Content */}
+        {/* Main content */}
         <div className="flex-1 min-w-0">
-          {/* Header */}
           <div className="flex items-start justify-between mb-5">
             <div>
-              <div className="text-[10px] font-semibold text-gray-400 uppercase tracking-wider mb-1">Overview</div>
+              <div className="text-[10px] font-semibold text-gray-400 uppercase tracking-wider mb-1">
+                Overview
+              </div>
               <h1 className="text-xl font-semibold text-gray-900">System overview</h1>
-              <p className="text-[12px] text-gray-500 mt-0.5">Editorial pipeline, safety checks, donations, and recent activity at a glance.</p>
+              <p className="text-[12px] text-gray-500 mt-0.5">
+                Editorial pipeline, safety checks, donations, and recent activity at a glance.
+              </p>
             </div>
             <button
-              onClick={() => navigate('/admin/articles/new')}
+              type="button"
+              onClick={() => navigate('/admin/stories/new')}
               className="flex items-center gap-1.5 px-3 py-1.5 bg-brand-yellow hover:bg-[#E0B000] text-brand-black text-[12px] font-medium rounded-md transition-colors"
             >
               <Plus size={14} />
-              <span>New article</span>
+              <span>New story</span>
               <ArrowRight size={12} />
             </button>
           </div>
 
-          {/* KPI Cards */}
+          {/* KPI cards */}
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 mb-5">
-            <KPICard label="PUBLISHED" value={String(dashboardKPIs.published.value)} sub={dashboardKPIs.published.change} />
-            <KPICard label="DRAFTS" value={String(dashboardKPIs.drafts.value)} />
-            <KPICard label="MED REVIEW" value={String(dashboardKPIs.medicalReview.value).padStart(2, '0')} sub={dashboardKPIs.medicalReview.change} accent />
-            <KPICard label="ACTIVE CAMPAIGNS" value={String(dashboardKPIs.activeCampaigns.value)} />
-            <KPICard label="DONATIONS" value={dashboardKPIs.donations.value} sub={dashboardKPIs.donations.change} />
-            <KPICard label="INQUIRIES" value={String(dashboardKPIs.inquiries.value)} />
+            <KPICard
+              label="PUBLISHED"
+              value={String(published)}
+              sub={publishedThisWeek > 0 ? `+${publishedThisWeek} this week` : undefined}
+            />
+            <KPICard label="DRAFTS" value={String(drafts)} />
+            <KPICard
+              label="CONSENT"
+              value={String(consentPending).padStart(2, '0')}
+              sub={consentPending > 0 ? 'Requires sign-off' : undefined}
+              accent={consentPending > 0}
+            />
+            <KPICard label="ACTIVE CAMPAIGNS" value={String(activeCampaigns)} />
+            <KPICard label="DONATIONS" value={formatCurrency(totalDonations)} />
+            <KPICard label="INQUIRIES" value={String(newInquiries)} />
           </div>
 
-          {/* Critical Action Items */}
+          {/* Critical action items */}
           <div className="bg-[#1a1a1a] rounded-lg p-4 mb-5">
             <div className="flex items-center justify-between mb-3">
-              <h3 className="text-[11px] font-semibold text-white uppercase tracking-wider">Critical Action Items</h3>
-              <span className="text-[10px] text-gray-400">{criticalActionItems.length} pending</span>
+              <h3 className="text-[11px] font-semibold text-white uppercase tracking-wider">
+                Critical action items
+              </h3>
+              <span className="text-[10px] text-gray-400">{criticalItems.length} pending</span>
             </div>
             <div className="space-y-2">
-              {criticalActionItems.map((item) => (
-                <div
-                  key={item.id}
-                  className="flex items-start gap-3 p-2.5 bg-white/5 rounded-md"
-                >
+              {criticalItems.map((item) => (
+                <div key={item.id} className="flex items-start gap-3 p-2.5 bg-white/5 rounded-md">
                   <div className="mt-0.5">
                     {item.type === 'consent' && <Shield size={14} className="text-gray-400" />}
                     {item.type === 'alt_text' && <ImageIcon size={14} className="text-gray-400" />}
@@ -140,20 +333,32 @@ export default function Dashboard() {
                     <div className="text-[12px] font-medium text-white">{item.message}</div>
                     <div className="text-[11px] text-gray-400 mt-0.5">{item.detail}</div>
                   </div>
-                  <button className="flex-shrink-0 px-3 py-1 bg-brand-yellow hover:bg-[#E0B000] text-brand-black text-[11px] font-medium rounded transition-colors">
+                  <button
+                    type="button"
+                    onClick={() => navigate(item.href)}
+                    className="flex-shrink-0 px-3 py-1 bg-brand-yellow hover:bg-[#E0B000] text-brand-black text-[11px] font-medium rounded transition-colors"
+                  >
                     {item.action}
                   </button>
                 </div>
               ))}
+              {criticalItems.length === 0 && (
+                <div className="p-4 text-center text-[12px] text-gray-400">
+                  No critical action items at this time
+                </div>
+              )}
             </div>
           </div>
 
-          {/* Recent Articles */}
+          {/* Recent stories */}
           <div className="bg-white rounded-lg border border-gray-100 p-4">
             <div className="flex items-center justify-between mb-3">
-              <h3 className="text-[11px] font-semibold text-gray-500 uppercase tracking-wider">Recent Articles</h3>
+              <h3 className="text-[11px] font-semibold text-gray-500 uppercase tracking-wider">
+                Recent stories
+              </h3>
               <button
-                onClick={() => navigate('/admin/articles')}
+                type="button"
+                onClick={() => navigate('/admin/stories')}
                 className="flex items-center gap-1 text-[11px] text-brand-yellow hover:text-[#E0B000] font-medium"
               >
                 <span>VIEW ALL</span>
@@ -161,56 +366,73 @@ export default function Dashboard() {
               </button>
             </div>
             <div className="space-y-2">
-              {recentArticles.map((article) => {
-                const sc = statusColors[article.status] || { bg: 'bg-gray-50', text: 'text-gray-500' };
+              {recentStories.map((story) => {
+                const sc = statusColors[story.status] || { bg: 'bg-gray-50', text: 'text-gray-500' };
                 return (
                   <button
-                    key={article.id}
-                    onClick={() => navigate(`/admin/articles/${article.id}`)}
+                    key={story.id}
+                    type="button"
+                    onClick={() => navigate(`/admin/stories/${story.id}/edit`)}
                     className="w-full flex items-center gap-3 p-2.5 hover:bg-gray-50 rounded-md transition-colors text-left group"
                   >
                     <div className="flex-1 min-w-0">
                       <div className="text-[12px] font-medium text-gray-800 truncate group-hover:text-[#E0B000] transition-colors">
-                        {article.title}
+                        {story.title}
                       </div>
                       <div className="text-[11px] text-gray-400 mt-0.5">
-                        {article.topic} · {article.location} · {article.author}
+                        {[story.storyTypeName, story.locationName, story.authorName]
+                          .filter(Boolean)
+                          .join(' · ') || '—'}
                       </div>
                     </div>
-                    <span className={`flex-shrink-0 px-2 py-0.5 rounded text-[9px] font-semibold uppercase ${sc.bg} ${sc.text}`}>
-                      {statusLabels[article.status] || article.status}
+                    <span
+                      className={`flex-shrink-0 px-2 py-0.5 rounded text-[9px] font-semibold uppercase ${sc.bg} ${sc.text}`}
+                    >
+                      {statusLabels[story.status] || story.status}
                     </span>
-                    <span className="flex-shrink-0 text-[11px] text-gray-400">{article.lastUpdated}</span>
+                    <span className="flex-shrink-0 text-[11px] text-gray-400 w-14 text-right">
+                      {timeAgo(story.updatedAt)}
+                    </span>
                   </button>
                 );
               })}
+              {recentStories.length === 0 && (
+                <div className="p-6 text-center text-[12px] text-gray-400">No stories yet</div>
+              )}
             </div>
           </div>
         </div>
 
-        {/* Right Sidebar */}
+        {/* Right sidebar */}
         <div className="w-full xl:w-[260px] flex-shrink-0 space-y-4">
-          {/* Recent Admin Activity */}
           <div className="bg-white rounded-lg border border-gray-100 p-4">
             <div className="flex items-center justify-between mb-3">
-              <h3 className="text-[10px] font-semibold text-gray-500 uppercase tracking-wider">Recent Admin Activity</h3>
+              <h3 className="text-[10px] font-semibold text-gray-500 uppercase tracking-wider">
+                Recent admin activity
+              </h3>
             </div>
             <div className="space-y-3">
               {auditLog.slice(0, 6).map((entry) => (
                 <div key={entry.id} className="flex gap-2">
-                  <div className="mt-0.5 w-1.5 h-1.5 rounded-full bg-brand-yellow/100 flex-shrink-0" />
+                  <div className="mt-0.5 w-1.5 h-1.5 rounded-full bg-brand-yellow flex-shrink-0" />
                   <div>
                     <div className="text-[11px] text-gray-700 leading-tight">
-                      <span className="font-medium">{entry.userName}</span>{' '}
-                      {entry.action.replace('_', ' ')}{' '}
-                      <span className="font-medium">{entry.entityType}</span> · {entry.details.split(' - ')[1] || entry.details}
+                      <span className="font-medium">{entry.actor_email}</span>{' '}
+                      {entry.action.replace(/_/g, ' ')}{' '}
+                      <span className="font-medium">{entry.entity_type.replace(/_/g, ' ')}</span>
                     </div>
-                    <div className="text-[10px] text-gray-400 mt-0.5">{entry.createdAt}</div>
+                    <div className="text-[10px] text-gray-400 mt-0.5">
+                      {timeAgo(entry.created_at)}
+                    </div>
                   </div>
                 </div>
               ))}
+              {auditLog.length === 0 && (
+                <div className="text-[11px] text-gray-400">No recent activity</div>
+              )}
             </div>
             <button
+              type="button"
               onClick={() => navigate('/admin/audit-log')}
               className="flex items-center gap-1 mt-3 text-[11px] text-brand-yellow hover:text-[#E0B000] font-medium"
             >
@@ -219,11 +441,13 @@ export default function Dashboard() {
             </button>
           </div>
 
-          {/* Media Strip */}
           <div className="bg-white rounded-lg border border-gray-100 p-4">
             <div className="flex items-center justify-between mb-3">
-              <h3 className="text-[10px] font-semibold text-gray-500 uppercase tracking-wider">Media Strip</h3>
+              <h3 className="text-[10px] font-semibold text-gray-500 uppercase tracking-wider">
+                Media strip
+              </h3>
               <button
+                type="button"
                 onClick={() => navigate('/admin/media')}
                 className="flex items-center gap-1 text-[11px] text-brand-yellow hover:text-[#E0B000] font-medium"
               >
@@ -235,11 +459,16 @@ export default function Dashboard() {
               {mediaItems.slice(0, 6).map((media) => (
                 <button
                   key={media.id}
+                  type="button"
                   onClick={() => navigate('/admin/media')}
                   className="aspect-square bg-gray-100 rounded border border-gray-200 overflow-hidden flex items-center justify-center hover:border-brand-yellow transition-colors"
                 >
-                  {media.secure_url || media.url ? (
-                    <img src={media.secure_url || media.url} alt={media.alt_text || ''} className="h-full w-full object-cover" />
+                  {mediaUrl(media) ? (
+                    <img
+                      src={mediaUrl(media)}
+                      alt={media.alt_text || ''}
+                      className="h-full w-full object-cover"
+                    />
                   ) : (
                     <ImageIcon size={16} className="text-gray-300" />
                   )}
@@ -247,6 +476,7 @@ export default function Dashboard() {
               ))}
               {mediaItems.length === 0 && (
                 <button
+                  type="button"
                   onClick={() => navigate('/admin/media')}
                   className="col-span-3 py-6 text-[11px] text-gray-400 rounded border border-dashed border-gray-200 hover:border-brand-yellow transition-colors"
                 >
@@ -261,13 +491,31 @@ export default function Dashboard() {
   );
 }
 
-function KPICard({ label, value, sub, accent }: { label: string; value: string; sub?: string; accent?: boolean }) {
+function KPICard({
+  label,
+  value,
+  sub,
+  accent,
+}: {
+  label: string;
+  value: string;
+  sub?: string;
+  accent?: boolean;
+}) {
   return (
-    <div className={`bg-white rounded-lg border ${accent ? 'border-brand-yellow/30' : 'border-gray-100'} p-3`}>
-      <div className="text-[9px] font-semibold text-gray-400 uppercase tracking-wider mb-1.5">{label}</div>
-      <div className={`text-2xl font-semibold ${accent ? 'text-brand-black' : 'text-gray-900'}`}>{value}</div>
+    <div
+      className={`bg-white rounded-lg border ${accent ? 'border-brand-yellow/30' : 'border-gray-100'} p-3`}
+    >
+      <div className="text-[9px] font-semibold text-gray-400 uppercase tracking-wider mb-1.5">
+        {label}
+      </div>
+      <div className={`text-2xl font-semibold ${accent ? 'text-brand-black' : 'text-gray-900'}`}>
+        {value}
+      </div>
       {sub && (
-        <div className={`text-[10px] mt-0.5 ${accent ? 'text-brand-yellow' : 'text-brand-yellow'}`}>{sub}</div>
+        <div className={`text-[10px] mt-0.5 ${accent ? 'text-brand-yellow' : 'text-brand-yellow'}`}>
+          {sub}
+        </div>
       )}
     </div>
   );

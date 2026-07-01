@@ -25,6 +25,38 @@ export interface ResolvedAboutPage extends AboutPageConfig {
   heroIntroResolved: string;
 }
 
+export type AboutPageViewInput = {
+  orgName: string;
+  motto: string;
+  tagline: string;
+  aboutPage: Partial<AboutPageConfig> | AboutPageConfig;
+};
+
+/** Resolve about page fields for AboutPageView without full SiteSettings / HomepageConfig. */
+export function resolveAboutPageFromInput(input: AboutPageViewInput): ResolvedAboutPage {
+  const cfg = mergeAboutPageConfig(input.aboutPage);
+  const aboutBody = cfg.aboutBody || DEFAULT_ABOUT_PAGE_CONFIG.aboutBody;
+  const aboutImage = cfg.aboutImage || DEFAULT_ABOUT_PAGE_CONFIG.aboutImage;
+  const storyHeading = cfg.storyHeading || DEFAULT_ABOUT_PAGE_CONFIG.storyHeading;
+
+  const heroTitleResolved =
+    cfg.heroTitle.trim() ||
+    `About ${input.orgName.split(' ')[0] || input.orgName || 'Us'}`;
+
+  const heroIntroResolved =
+    cfg.heroIntro.trim() ||
+    [input.motto, input.tagline, aboutBody].filter(Boolean).join(' — ');
+
+  return {
+    ...cfg,
+    aboutBody,
+    aboutImage,
+    storyHeading,
+    heroTitleResolved,
+    heroIntroResolved,
+  };
+}
+
 export function mergeAboutPageConfig(raw?: Partial<AboutPageConfig> | null): AboutPageConfig {
   return {
     ...DEFAULT_ABOUT_PAGE_CONFIG,
