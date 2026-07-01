@@ -359,9 +359,9 @@ export default function ContactPageEditor() {
         <section className="bg-white rounded-lg border border-gray-100 overflow-hidden xl:sticky xl:top-6">
           <div className="px-4 py-3 border-b border-gray-100 bg-gray-50/80">
             <p className="text-[12px] font-semibold text-gray-700">Live preview</p>
-            <p className="text-[11px] text-gray-500">Same contact form layout as the public page</p>
+            <p className="text-[11px] text-gray-500">Scaled layout — open /contact for full desktop view</p>
           </div>
-          <div className="max-h-[calc(100vh-8rem)] overflow-y-auto bg-white pointer-events-none select-none">
+          <div className="max-h-[calc(100vh-8rem)] overflow-y-auto overflow-x-hidden bg-white">
             <ContactPageView
               orgName={form.orgName}
               motto={form.motto}

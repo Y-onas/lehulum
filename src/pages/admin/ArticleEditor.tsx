@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useParams, useNavigate } from 'react-router';
 import { GripVertical, Trash2, Eye, Save, Image, Type, Quote, BarChart3, Video, Check } from 'lucide-react';
 import PageHeader from '@/components/admin/shared/PageHeader';
+import ContentBlockRenderer from '@/components/shared/ContentBlockRenderer';
 import { articles } from '@/data/demoData';
 import type { ContentBlock, BlockType } from '@/types';
 
@@ -56,6 +57,40 @@ export default function ArticleEditor() {
     setBlocks(blocks.map((b) => b.id === blockId ? { ...b, content } : b));
   };
 
+  const previewBlocks = blocks.map((block) => {
+    const id = block.id;
+    switch (block.type) {
+      case 'heading':
+        return { id, type: 'heading' as const, data: { text: block.content } };
+      case 'paragraph':
+        return { id, type: 'paragraph' as const, data: { text: block.content } };
+      case 'quote':
+        return { id, type: 'pullQuote' as const, data: { text: block.content } };
+      case 'youtube':
+        return { id, type: 'videoEmbed' as const, data: { url: block.content, platform: 'youtube' } };
+      case 'statistics':
+        return {
+          id,
+          type: 'statisticBlock' as const,
+          data: {
+            stats: [
+              { value: '—', label: 'Patients Treated' },
+              { value: '—', label: 'Lives Impacted' },
+              { value: '—', label: 'Days Active' },
+            ],
+          },
+        };
+      case 'image':
+        return {
+          id,
+          type: 'image' as const,
+          data: { src: block.content || '/placeholder.svg', alt: '', caption: '' },
+        };
+      default:
+        return { id, type: 'paragraph' as const, data: { text: block.content || '' } };
+    }
+  });
+
   return (
     <div className="p-4 lg:p-6 max-w-5xl">
       <PageHeader
@@ -66,6 +101,7 @@ export default function ArticleEditor() {
 
       {/* Toolbar */}
       <div className="flex items-center gap-2 mb-4 flex-wrap">
+        {!previewMode && (
         <div className="flex items-center gap-1 bg-white border border-gray-200 rounded-md p-1">
           {(['heading', 'paragraph', 'image', 'youtube', 'quote', 'statistics'] as BlockType[]).map((type) => (
             <button
@@ -78,6 +114,7 @@ export default function ArticleEditor() {
             </button>
           ))}
         </div>
+        )}
         <div className="flex items-center gap-1 ml-auto">
           <button
             onClick={() => setPreviewMode(!previewMode)}
@@ -97,6 +134,21 @@ export default function ArticleEditor() {
       </div>
 
       <div className="flex flex-col lg:flex-row gap-6">
+        {previewMode ? (
+          <div className="flex-1 min-w-0">
+            <div className="bg-white rounded-lg border border-gray-100 p-6 md:p-10">
+              <p className="text-[11px] font-semibold text-gray-400 uppercase mb-2">Preview</p>
+              <h1 className="text-2xl md:text-4xl font-bold leading-tight mb-4">{title || 'Untitled article'}</h1>
+              <div className="flex flex-wrap gap-3 text-sm text-gray-500 mb-8 pb-6 border-b border-gray-100">
+                {topic && <span className="font-semibold text-[#F5C400]">{topic}</span>}
+                {location && <span>{location}</span>}
+              </div>
+              {excerpt && <p className="text-lg text-[#333333] leading-relaxed mb-8">{excerpt}</p>}
+              <ContentBlockRenderer blocks={previewBlocks} />
+            </div>
+          </div>
+        ) : (
+        <>
         {/* Main editor */}
         <div className="flex-1 min-w-0 space-y-4">
           {/* Title */}
@@ -280,6 +332,8 @@ export default function ArticleEditor() {
             </button>
           </div>
         </div>
+        </>
+        )}
       </div>
     </div>
   );

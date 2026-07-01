@@ -61,8 +61,14 @@ export default function ContactPageView({
   const hero = resolveContactHeroTitle(orgName, contactPage);
 
   return (
-    <>
-      <section className="relative min-h-[42vh] md:min-h-[52vh] flex items-center justify-center overflow-hidden bg-[#050505]">
+    <div className={preview ? 'overflow-hidden bg-white' : undefined}>
+      <section
+        className={
+          preview
+            ? 'relative min-h-[200px] flex items-center justify-center overflow-hidden bg-[#050505]'
+            : 'relative min-h-[42vh] md:min-h-[52vh] flex items-center justify-center overflow-hidden bg-[#050505]'
+        }
+      >
         <div className="absolute inset-0">
           <OptimizedImage
             src={contactPage.heroImage || '/images/about-clinic.png'}
@@ -73,8 +79,20 @@ export default function ContactPageView({
           />
           <div className="absolute inset-0 bg-gradient-to-t from-[#050505] via-[#050505]/50 to-[#050505]/30" />
         </div>
-        <div className="relative z-10 text-center px-6 pt-28 pb-16 max-w-4xl mx-auto">
-          <h1 className="text-white font-bold leading-tight text-4xl sm:text-5xl md:text-6xl">
+        <div
+          className={
+            preview
+              ? 'relative z-10 text-center px-4 py-8 max-w-4xl mx-auto w-full'
+              : 'relative z-10 text-center px-6 pt-28 pb-16 max-w-4xl mx-auto'
+          }
+        >
+          <h1
+            className={
+              preview
+                ? 'text-white font-bold leading-tight text-2xl sm:text-3xl'
+                : 'text-white font-bold leading-tight text-4xl sm:text-5xl md:text-6xl'
+            }
+          >
             {typeof hero === 'string' ? (
               hero
             ) : (
@@ -101,24 +119,34 @@ export default function ContactPageView({
         </div>
       </section>
 
-      <section className="section-container pt-16 md:pt-24">
-        <div className="grid md:grid-cols-2 gap-8 md:items-end">
+      <section className={preview ? 'max-w-full px-4 pt-8 pb-4' : 'section-container pt-16 md:pt-24'}>
+        <div className={preview ? 'grid grid-cols-1 gap-4' : 'grid md:grid-cols-2 gap-8 md:items-end'}>
           <div>
             <div className="section-label">
               <span className="dot-indicator" />
               {contactPage.sectionLabel}
             </div>
-            <h2 className="text-h2">{contactPage.heading}</h2>
+            <h2 className={preview ? 'text-xl font-semibold tracking-tight' : 'text-h2'}>
+              {contactPage.heading}
+            </h2>
           </div>
-          <p className="text-body md:text-right">{contactPage.intro}</p>
+          <p className={preview ? 'text-sm text-[#333333] leading-relaxed' : 'text-body md:text-right'}>
+            {contactPage.intro}
+          </p>
         </div>
       </section>
 
-      <section className="section-container py-12 md:py-16">
-        <div className="grid lg:grid-cols-[0.85fr_1.15fr] gap-6 lg:gap-8">
-          <div className="bg-[#F4F4F2] rounded-3xl p-8 md:p-10">
-            <h3 className="text-h3 mb-8">{orgName}</h3>
-            <ul className="space-y-6">
+      <section className={preview ? 'max-w-full px-4 pb-8' : 'section-container py-12 md:py-16'}>
+        <div
+          className={
+            preview
+              ? 'grid grid-cols-1 gap-4'
+              : 'grid lg:grid-cols-[0.85fr_1.15fr] gap-6 lg:gap-8'
+          }
+        >
+          <div className={preview ? 'bg-[#F4F4F2] rounded-2xl p-5' : 'bg-[#F4F4F2] rounded-3xl p-8 md:p-10'}>
+            <h3 className={preview ? 'text-lg font-semibold mb-5' : 'text-h3 mb-8'}>{orgName}</h3>
+            <ul className={preview ? 'space-y-4' : 'space-y-6'}>
               <li className="flex items-start gap-4">
                 <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#F5C400]/15 text-[#F5C400] shrink-0">
                   <MapPin size={18} />
@@ -167,13 +195,13 @@ export default function ContactPageView({
             </ul>
 
             {contactPage.infoNote && (
-              <div className="mt-10 pt-8 border-t border-black/10">
+              <div className={preview ? 'mt-6 pt-5 border-t border-black/10' : 'mt-10 pt-8 border-t border-black/10'}>
                 <p className="text-sm text-[#333333]">{contactPage.infoNote}</p>
               </div>
             )}
           </div>
 
-          <div className="bg-[#F4F4F2] rounded-3xl p-8 md:p-10">
+          <div className={preview ? 'bg-[#F4F4F2] rounded-2xl p-5' : 'bg-[#F4F4F2] rounded-3xl p-8 md:p-10'}>
             {sent ? (
               <div className="h-full min-h-[300px] flex flex-col items-center justify-center text-center">
                 <div className="flex h-14 w-14 items-center justify-center rounded-full bg-[#F5C400]/15 text-[#F5C400] mb-4">
@@ -189,9 +217,9 @@ export default function ContactPageView({
                     ? (e) => e.preventDefault()
                     : onSubmit
                 }
-                className="space-y-5"
+                className="space-y-4"
               >
-                <div className="grid sm:grid-cols-2 gap-5">
+                <div className={preview ? 'grid grid-cols-1 gap-4' : 'grid sm:grid-cols-2 gap-5'}>
                   <div>
                     <label className="block text-sm font-medium mb-2">Name *</label>
                     <input
@@ -240,7 +268,7 @@ export default function ContactPageView({
                       className={fieldClass}
                     />
                   </div>
-                  <div className="sm:col-span-2">
+                  <div className={preview ? '' : 'sm:col-span-2'}>
                     <label className="block text-sm font-medium mb-2">Email *</label>
                     <input
                       required={!preview}
@@ -252,7 +280,7 @@ export default function ContactPageView({
                       className={fieldClass}
                     />
                   </div>
-                  <div className="sm:col-span-2">
+                  <div className={preview ? '' : 'sm:col-span-2'}>
                     <label className="block text-sm font-medium mb-2">Address</label>
                     <input
                       disabled={preview}
@@ -262,7 +290,7 @@ export default function ContactPageView({
                       className={fieldClass}
                     />
                   </div>
-                  <div className="sm:col-span-2">
+                  <div className={preview ? '' : 'sm:col-span-2'}>
                     <label className="block text-sm font-medium mb-2">Message *</label>
                     <textarea
                       required={!preview}
@@ -270,7 +298,7 @@ export default function ContactPageView({
                       placeholder="Write your message..."
                       value={form.message}
                       onChange={(e) => onFormChange({ message: e.target.value })}
-                      className={`${fieldClass} min-h-[140px] resize-y`}
+                      className={`${fieldClass} ${preview ? 'min-h-[100px]' : 'min-h-[140px]'} resize-y`}
                     />
                   </div>
                 </div>
@@ -287,6 +315,6 @@ export default function ContactPageView({
           </div>
         </div>
       </section>
-    </>
+    </div>
   );
 }

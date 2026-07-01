@@ -10,7 +10,8 @@ import FormErrorSummary from '@/components/admin/shared/FormErrorSummary';
 import { useAdminFormErrors } from '@/hooks/useAdminFormErrors';
 import { useAdminFormDraft } from '@/hooks/useAdminFormDraft';
 import { requiredField } from '@/lib/admin-form';
-import { useCMS } from '@/contexts/CMSContext';
+import AboutPageView from '@/components/shared/AboutPageView';
+import { useCMS, useHomepage } from '@/contexts/CMSContext';
 import { DEFAULT_ABOUT_PAGE_CONFIG, mergeAboutPageConfig } from '@/lib/aboutPageDefaults';
 import type { AboutPageConfig } from '@/types/content';
 
@@ -55,6 +56,8 @@ export default function AboutPageEditor() {
   const api = useAdminAPI();
   const navigate = useNavigate();
   const { store } = useCMS();
+  const homepage = useHomepage();
+  const impactStats = homepage.impactStats?.slice(0, 3) || [];
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [form, setForm] = useState<AboutFormState | null>(null);
@@ -183,12 +186,12 @@ export default function AboutPageEditor() {
   }
 
   return (
-    <div className="p-4 lg:p-6 max-w-4xl">
+    <div className="p-4 lg:p-6 max-w-6xl">
       <PageHeader
         title="About Page"
-        subtitle="Edit all text on the public About page. The layout stays the same — only the words change."
+        subtitle="Edit the public About page — same layout visitors see on /about."
       />
-      <div className="mb-6">
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <button
           type="button"
           onClick={() => navigate('/admin/pages')}
@@ -196,6 +199,15 @@ export default function AboutPageEditor() {
         >
           <ArrowLeft size={14} />
           Back to Pages
+        </button>
+        <button
+          type="button"
+          onClick={() => void handleSave()}
+          disabled={saving}
+          className="inline-flex items-center gap-2 px-4 py-2 rounded-md bg-brand-yellow text-brand-black text-[12px] font-medium hover:opacity-90 disabled:opacity-60"
+        >
+          {saving ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />}
+          <span>{saving ? 'Saving…' : 'Save About Page'}</span>
         </button>
       </div>
 
@@ -206,7 +218,8 @@ export default function AboutPageEditor() {
         onDiscard={discardDraft}
       />
 
-      <div className="space-y-6">
+      <div className="grid xl:grid-cols-2 gap-6 items-start">
+        <div className="space-y-6">
         <FormErrorSummary errors={fieldErrors} />
         <section className="bg-white rounded-lg border border-gray-100 p-5 space-y-4">
           <h2 className="text-sm font-semibold text-gray-800">Hero</h2>
@@ -486,18 +499,28 @@ export default function AboutPageEditor() {
             </div>
           </div>
         </section>
-
-        <div className="pt-2">
-          <button
-            type="button"
-            onClick={() => void handleSave()}
-            disabled={saving}
-            className="flex items-center gap-1.5 px-4 py-2 bg-brand-yellow hover:bg-[#E0B000] disabled:opacity-60 text-brand-black text-[12px] font-medium rounded-md transition-colors"
-          >
-            {saving ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />}
-            <span>{saving ? 'Saving…' : 'Save About Page'}</span>
-          </button>
         </div>
+
+        <section className="bg-white rounded-lg border border-gray-100 overflow-hidden xl:sticky xl:top-6">
+          <div className="px-4 py-3 border-b border-gray-100 bg-gray-50/80">
+            <p className="text-[12px] font-semibold text-gray-700">Live preview</p>
+            <p className="text-[11px] text-gray-500">Scaled layout — open /about for full desktop view</p>
+          </div>
+          <div className="max-h-[calc(100vh-8rem)] overflow-y-auto overflow-x-hidden bg-white">
+            <AboutPageView
+              orgName={form.orgName}
+              motto={form.motto}
+              tagline={form.tagline}
+              mission={form.mission}
+              vision={form.vision}
+              aboutHistory={form.aboutHistory}
+              values={form.values.filter((v) => v.trim())}
+              aboutPage={form.aboutPage}
+              impactStats={impactStats}
+              preview
+            />
+          </div>
+        </section>
       </div>
     </div>
   );

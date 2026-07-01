@@ -36,75 +36,7 @@ function responseItems(response: any): any[] {
   return [];
 }
 
-function mapStoryBlock(block: any, index: number): Article['contentBlocks'][number] | null {
-  const id = `story-block-${index}`;
-
-  if (block.type === 'paragraph' || block.type === 'intro_paragraph') {
-    return { id, type: 'paragraph', data: { text: block.content || '' } };
-  }
-
-  if (block.type === 'quote') {
-    return {
-      id,
-      type: 'pullQuote',
-      data: { text: block.content || '', author: block.author || '' },
-    };
-  }
-
-  if (block.type === 'impact_numbers') {
-    return {
-      id,
-      type: 'statisticBlock',
-      data: {
-        stats: (block.stats || []).map((stat: any) => ({
-          value: stat.number,
-          label: stat.label,
-        })),
-      },
-    };
-  }
-
-  if (block.type === 'image') {
-    return {
-      id,
-      type: 'image',
-      data: {
-        src: block.imageUrl || '',
-        alt: block.caption || '',
-        caption: block.caption || '',
-      },
-    };
-  }
-
-  if (block.type === 'video') {
-    return {
-      id,
-      type: 'videoEmbed',
-      data: {
-        url: block.url || '',
-        caption: block.caption || '',
-        platform: block.platform || (String(block.url || '').includes('tiktok.com') ? 'tiktok' : 'youtube'),
-      },
-    };
-  }
-
-  if (block.type === 'donation_cta') {
-    return {
-      id,
-      type: 'donationCta',
-      data: {
-        heading: block.heading || 'Support this work',
-        description: block.description || '',
-        buttonText: block.buttonText || 'Donate Now',
-        campaignId: block.campaignId || '',
-        // Backward-compatible fallback for older renderer logic.
-        text: block.description || block.heading || 'Support this work',
-      },
-    };
-  }
-
-  return null;
-}
+import { mapStoryBlock } from '@/lib/storyBlockMapper';
 
 function storyToArticle(story: any): Article {
   const heroImage = story.heroImageUrl || story.cardImageUrl || '';

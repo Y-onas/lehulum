@@ -16,6 +16,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import ImageUploader from '@/components/admin/ImageUploader';
+import StoryPreviewPanel from '@/components/admin/StoryPreviewPanel';
 import {
   Select,
   SelectContent,
@@ -174,6 +175,7 @@ export default function StoryEditor() {
 
   const [loading, setLoading] = useState(!isNew);
   const [saving, setSaving] = useState(false);
+  const [previewOpen, setPreviewOpen] = useState(false);
   const [storyTypes, setStoryTypes] = useState<StoryType[]>([]);
   const [locations, setLocations] = useState<Location[]>([]);
   const [topics, setTopics] = useState<Topic[]>([]);
@@ -441,6 +443,23 @@ export default function StoryEditor() {
 
   return (
     <div className="min-h-screen bg-gray-50">
+      {previewOpen && (
+        <StoryPreviewPanel
+          story={{
+            title: form.title,
+            excerpt: form.excerpt,
+            authorName: form.authorName,
+            authorRole: form.authorRole,
+            publishedDate: form.publishedDate,
+            readTimeMinutes: form.readTimeMinutes,
+            heroImageUrl: form.heroImageUrl,
+            category: storyTypes.find((type) => type.id === form.storyTypeId)?.name,
+            contentBlocks: form.contentBlocks.map((block) => stripEditorId(block)),
+            impactStats: form.impactStats,
+          }}
+          onClose={() => setPreviewOpen(false)}
+        />
+      )}
       {/* Header */}
       <div className="bg-white border-b border-gray-200 sticky top-0 z-10">
         <div className="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between">
@@ -459,7 +478,7 @@ export default function StoryEditor() {
             </div>
           </div>
           <div className="flex items-center gap-2">
-            <Button variant="outline" size="sm" disabled={saving}>
+            <Button variant="outline" size="sm" onClick={() => setPreviewOpen(true)}>
               <Eye size={16} className="mr-1" />
               Preview
             </Button>
