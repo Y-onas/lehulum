@@ -23,6 +23,15 @@ function toWebpPath(src: string): string {
   return src.replace(/\.(png|jpe?g)$/i, '.webp');
 }
 
+function encodeLocalImagePath(src: string): string {
+  const [path, query] = src.split('?');
+  const encoded = path
+    .split('/')
+    .map((segment, index) => (index === 0 ? segment : encodeURIComponent(segment)))
+    .join('/');
+  return query ? `${encoded}?${query}` : encoded;
+}
+
 function optimizeCloudinaryUrl(url: string, { width = IMAGE_WIDTHS.hero }: ImageOptimizeOptions): string {
   if (url.includes('/upload/f_auto')) return url;
 
@@ -52,7 +61,7 @@ export function optimizeImageSrc(
   }
 
   if (trimmed.startsWith('/images/')) {
-    return toWebpPath(trimmed);
+    return encodeLocalImagePath(toWebpPath(trimmed));
   }
 
   return trimmed;

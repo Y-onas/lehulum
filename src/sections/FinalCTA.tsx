@@ -4,7 +4,6 @@ import { useEffect, useRef } from 'react';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { useHomepage } from '@/contexts/CMSContext';
-import { CONSULTATIONS_COMPLETED_IMAGE } from '@/lib/homepageDefaults';
 import OptimizedImage from '@/components/shared/OptimizedImage';
 import AnimatedImpactNumber from '@/components/shared/AnimatedImpactNumber';
 
@@ -72,7 +71,7 @@ export default function FinalCTA() {
               <OptimizedImage src="/images/cta-equipment.jpg" alt="ENT medical equipment" width={600} className="w-full h-full object-cover" />
             </div>
             <div className="rounded-3xl overflow-hidden h-[180px] md:h-[230px]">
-              <OptimizedImage src={CONSULTATIONS_COMPLETED_IMAGE} alt="Consultations completed at ENT clinic" width={600} className="w-full h-full object-cover" />
+              <OptimizedImage src="/images/Consultations Completed.jpg" alt="Consultations completed at ENT clinic" width={600} className="w-full h-full object-cover" />
             </div>
 
             <div className="col-span-2 bg-[#050505] rounded-3xl p-6 md:p-8 flex flex-col justify-between h-[200px] md:h-[230px]">

@@ -18,9 +18,10 @@ import { emptyCMSData } from './emptyCMSData';
 import { mapSectionPost } from '@/lib/sectionPostMapper';
 import { mergeAboutPageConfig } from '@/lib/aboutPageDefaults';
 import { mergeContactPageConfig } from '@/lib/contactPageDefaults';
+import { CONSULTATIONS_COMPLETED_IMAGE } from '@/lib/homepageDefaults';
 
 const STORAGE_KEY = 'lehulum_cms_data';
-const STORAGE_VERSION = '3.5'; // Partner institutions update
+const STORAGE_VERSION = '3.6'; // Consultations Completed image replaces impact-3
 const VERSION_KEY = 'lehulum_cms_version';
 const API_BASE = import.meta.env.VITE_API_URL || '/api';
 
@@ -28,6 +29,15 @@ type Listener = () => void;
 
 function clone<T>(v: T): T {
   return JSON.parse(JSON.stringify(v));
+}
+
+/** Replace legacy impact-3 paths cached in localStorage or CMS data. */
+function migrateLegacyImagePaths<T>(value: T): T {
+  const json = JSON.stringify(value).replace(
+    /\/images\/impact-3\.(jpg|jpeg|png|webp)/gi,
+    CONSULTATIONS_COMPLETED_IMAGE,
+  );
+  return JSON.parse(json) as T;
 }
 
 function responseItems(response: any): any[] {
@@ -276,7 +286,7 @@ export class ContentStore {
       }
       
       const raw = localStorage.getItem(STORAGE_KEY);
-      if (raw) return JSON.parse(raw) as CMSData;
+      if (raw) return migrateLegacyImagePaths(JSON.parse(raw) as CMSData);
     } catch {
       /* use seed */
     }
@@ -393,7 +403,7 @@ export class ContentStore {
       const defaults = emptyCMSData.siteSettings;
       const aboutPage = mergeAboutPageConfig(settingsRes.data.about_page_config);
       const contactPage = mergeContactPageConfig(settingsRes.data.contact_page_config);
-      this.data = {
+      this.data = migrateLegacyImagePaths({
         siteSettings: {
           orgName: settingsRes.data.organization_name || defaults.orgName,
           tagline: settingsRes.data.tagline || '',
@@ -445,6 +455,7 @@ export class ContentStore {
           slug: v.slug || v.youtube_video_id || v.youtube_id || v.id,
           description: v.description || v.caption || '',
           published: Boolean(v.published),
+          featured: Boolean(v.featured),
           youtubeUrl: v.youtube_url || v.youtubeUrl || '',
           platform:
             v.platform ||
@@ -480,7 +491,7 @@ export class ContentStore {
           aboutImage: aboutPage.aboutImage?.trim() || '',
         },
         contactSubmissions: this.data.contactSubmissions, // Keep local submissions
-      };
+      }) as CMSData;
 
       localStorage.setItem(STORAGE_KEY, JSON.stringify(this.data));
       this.notify();
