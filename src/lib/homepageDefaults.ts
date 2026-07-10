@@ -1,3 +1,4 @@
+import { resolveCmsImageFromSources } from '@/lib/cmsImage';
 import type { Article, FaqItem, HomepageConfig, ImpactStat, Partner, SiteSettings, Work } from '@/types/content';
 
 export const DEFAULT_IMPACT_STATS: ImpactStat[] = [
@@ -216,7 +217,11 @@ export function resolveHomepage(
     secondaryCtaLink: homepage.secondaryCtaLink || '/our-work',
     aboutHeading: homepage.aboutHeading || 'Specialized Care Where Access Is Limited',
     aboutBody,
-    aboutImage: homepage.aboutImage || ABOUT_IMAGE,
+    aboutImage: resolveCmsImageFromSources(
+      siteSettings.aboutPage?.aboutImage,
+      homepage.aboutImage,
+      ABOUT_IMAGE,
+    ),
     impactStats,
     donationCtaHeadline:
       homepage.donationCtaHeadline ||

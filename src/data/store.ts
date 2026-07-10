@@ -477,7 +477,7 @@ export class ContentStore {
           ...this.data.homepage,
           aboutHeading: aboutPage.storyHeading || this.data.homepage.aboutHeading,
           aboutBody: aboutPage.aboutBody || this.data.homepage.aboutBody,
-          aboutImage: aboutPage.aboutImage || this.data.homepage.aboutImage,
+          aboutImage: aboutPage.aboutImage?.trim() || '',
         },
         contactSubmissions: this.data.contactSubmissions, // Keep local submissions
       };

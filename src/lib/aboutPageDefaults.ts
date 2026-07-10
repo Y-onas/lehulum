@@ -1,3 +1,4 @@
+import { resolveCmsImage } from '@/lib/cmsImage';
 import type { AboutPageConfig, HomepageConfig, SiteSettings } from '@/types/content';
 
 export const DEFAULT_ABOUT_PAGE_CONFIG: AboutPageConfig = {
@@ -32,11 +33,24 @@ export type AboutPageViewInput = {
   aboutPage: Partial<AboutPageConfig> | AboutPageConfig;
 };
 
+/** Merge saved About page config with defaults (saved strings win). */
+export function mergeAboutPageConfig(raw?: Partial<AboutPageConfig> | null): AboutPageConfig {
+  const parsed = raw && typeof raw === 'object' ? raw : {};
+  const merged = { ...DEFAULT_ABOUT_PAGE_CONFIG };
+  for (const key of Object.keys(DEFAULT_ABOUT_PAGE_CONFIG) as (keyof AboutPageConfig)[]) {
+    const value = parsed[key];
+    if (typeof value === 'string') {
+      merged[key] = value;
+    }
+  }
+  return merged;
+}
+
 /** Resolve about page fields for AboutPageView without full SiteSettings / HomepageConfig. */
 export function resolveAboutPageFromInput(input: AboutPageViewInput): ResolvedAboutPage {
   const cfg = mergeAboutPageConfig(input.aboutPage);
   const aboutBody = cfg.aboutBody || DEFAULT_ABOUT_PAGE_CONFIG.aboutBody;
-  const aboutImage = cfg.aboutImage || DEFAULT_ABOUT_PAGE_CONFIG.aboutImage;
+  const aboutImage = resolveCmsImage(cfg.aboutImage, DEFAULT_ABOUT_PAGE_CONFIG.aboutImage);
   const storyHeading = cfg.storyHeading || DEFAULT_ABOUT_PAGE_CONFIG.storyHeading;
 
   const heroTitleResolved =
@@ -57,22 +71,14 @@ export function resolveAboutPageFromInput(input: AboutPageViewInput): ResolvedAb
   };
 }
 
-export function mergeAboutPageConfig(raw?: Partial<AboutPageConfig> | null): AboutPageConfig {
-  return {
-    ...DEFAULT_ABOUT_PAGE_CONFIG,
-    ...(raw || {}),
-  };
-}
-
 export function resolveAboutPage(
   settings: SiteSettings,
-  homepage: HomepageConfig
+  _homepage: HomepageConfig,
 ): ResolvedAboutPage {
   const cfg = mergeAboutPageConfig(settings.aboutPage);
-  const aboutBody = cfg.aboutBody || homepage.aboutBody || DEFAULT_ABOUT_PAGE_CONFIG.aboutBody;
-  const aboutImage = cfg.aboutImage || homepage.aboutImage || DEFAULT_ABOUT_PAGE_CONFIG.aboutImage;
-  const storyHeading =
-    cfg.storyHeading || homepage.aboutHeading || DEFAULT_ABOUT_PAGE_CONFIG.storyHeading;
+  const aboutBody = cfg.aboutBody || settings.aboutHistory || DEFAULT_ABOUT_PAGE_CONFIG.aboutBody;
+  const aboutImage = resolveCmsImage(cfg.aboutImage, DEFAULT_ABOUT_PAGE_CONFIG.aboutImage);
+  const storyHeading = cfg.storyHeading || DEFAULT_ABOUT_PAGE_CONFIG.storyHeading;
 
   const heroTitleResolved =
     cfg.heroTitle.trim() ||

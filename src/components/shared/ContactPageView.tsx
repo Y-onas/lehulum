@@ -1,7 +1,7 @@
 import { Link } from 'react-router';
 import { Mail, MapPin, Phone } from 'lucide-react';
 import OptimizedImage from '@/components/shared/OptimizedImage';
-import { resolveContactHeroTitle } from '@/lib/contactPageDefaults';
+import { resolveContactHeroImage, resolveContactHeroTitle } from '@/lib/contactPageDefaults';
 import type { ContactPageConfig } from '@/types/content';
 
 export type ContactType = 'contact' | 'outreach' | 'partnership';
@@ -59,6 +59,7 @@ export default function ContactPageView({
   preview = false,
 }: ContactPageViewProps) {
   const hero = resolveContactHeroTitle(orgName, contactPage);
+  const heroImage = resolveContactHeroImage(contactPage);
 
   return (
     <div className={preview ? 'overflow-hidden bg-white' : undefined}>
@@ -71,7 +72,7 @@ export default function ContactPageView({
       >
         <div className="absolute inset-0">
           <OptimizedImage
-            src={contactPage.heroImage || '/images/about-clinic.png'}
+            src={heroImage}
             alt=""
             width={1600}
             priority={!preview}

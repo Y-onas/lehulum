@@ -1,3 +1,4 @@
+import { resolveCmsImage } from '@/lib/cmsImage';
 import type { ContactPageConfig } from '@/types/content';
 
 export const DEFAULT_CONTACT_PAGE_CONFIG: ContactPageConfig = {
@@ -13,10 +14,19 @@ export const DEFAULT_CONTACT_PAGE_CONFIG: ContactPageConfig = {
 };
 
 export function mergeContactPageConfig(raw?: Partial<ContactPageConfig> | null): ContactPageConfig {
-  return {
-    ...DEFAULT_CONTACT_PAGE_CONFIG,
-    ...(raw || {}),
-  };
+  const parsed = raw && typeof raw === 'object' ? raw : {};
+  const merged = { ...DEFAULT_CONTACT_PAGE_CONFIG };
+  for (const key of Object.keys(DEFAULT_CONTACT_PAGE_CONFIG) as (keyof ContactPageConfig)[]) {
+    const value = parsed[key];
+    if (typeof value === 'string') {
+      merged[key] = value;
+    }
+  }
+  return merged;
+}
+
+export function resolveContactHeroImage(contactPage: ContactPageConfig): string {
+  return resolveCmsImage(contactPage.heroImage, DEFAULT_CONTACT_PAGE_CONFIG.heroImage);
 }
 
 export function resolveContactHeroTitle(
