@@ -1,4 +1,5 @@
 import type { CMSData } from '@/types/content';
+import { CONSULTATIONS_COMPLETED_IMAGE } from '@/lib/homepageDefaults';
 
 const now = new Date().toISOString();
 const ts = (d: string) => new Date(d).toISOString();
@@ -216,7 +217,7 @@ export const seedData: CMSData = {
       town: 'Butajira', region: 'Gurage', dateStarted: '2024-10-10', dateCompleted: '2024-10-18',
       projectType: 'Emergency Response', summary: 'Emergency ENT intervention for cluster of acute ear infections in school children.',
       description: 'Rapid deployment in response to reported cluster of otitis media cases. Team provided immediate consultations, antibiotic treatment, and coordinated follow-up care through local health center.',
-      heroImage: '/images/prog-3.jpg', gallery: ['/images/blog-2.jpg', '/images/impact-3.jpg'],
+      heroImage: '/images/prog-3.jpg', gallery: ['/images/blog-2.jpg', CONSULTATIONS_COMPLETED_IMAGE],
       servicesProvided: ['Emergency consultation', 'Antibiotic treatment', 'Ear care education', 'Follow-up coordination'],
       patientsScreened: 85, consultationsCompleted: 65, referralsMade: 4, proceduresSupported: 0,
       partners: ['Butajira Health Center', 'Gurage Zone Health Bureau'],
@@ -412,6 +413,66 @@ export const seedData: CMSData = {
     updatedAt: now,
   })),
 
+  teleHealthPosts: [
+    {
+      id: 'th1',
+      slug: 'virtual-ent-follow-up-pilot',
+      title: 'Virtual ENT Follow-Up Pilot',
+      excerpt: 'How remote consultations help patients complete specialist follow-up after mobile clinic visits.',
+      heroImage: '/images/about-clinic.png',
+      authorName: 'Dr. Selam Tadesse',
+      authorRole: 'Lead ENT Specialist',
+      locationId: 'loc1',
+      locationName: 'Hawassa',
+      publishedDate: '2025-02-20',
+      readTimeMinutes: 5,
+      status: 'published',
+      published: true,
+      featured: true,
+      accessInfo: 'Available to patients referred from Lehulum outreach missions.',
+      contactEmail: 'contact@healingvoices.org',
+      contentBlocks: [
+        { id: 'b1', type: 'paragraph', data: { text: 'After mobile clinics, many patients struggle to return for follow-up. Our telehealth pilot connects them with ENT specialists for post-screening review and care planning.' } },
+      ],
+      createdAt: ts('2025-02-20'),
+      updatedAt: now,
+    },
+  ],
+
+  researchPosts: [
+    {
+      id: 'rp1',
+      slug: 'hearing-loss-prevalence-rural-ethiopia',
+      title: 'Hearing Loss Prevalence in Rural Ethiopian Schools',
+      excerpt: 'Summary of screening data from school-based ENT outreach missions across three regions.',
+      heroImage: '/images/blog-1.jpg',
+      authorName: 'Prof. Mulatu Desta',
+      authorRole: 'Medical Advisor',
+      publishedDate: '2024-11-05',
+      readTimeMinutes: 8,
+      status: 'published',
+      published: true,
+      featured: true,
+      methodology: 'Retrospective analysis of anonymized screening records from 2023–2024 outreach missions.',
+      findingsSummary: 'Undetected hearing concerns were identified in roughly 12% of screened students, with higher rates in communities farthest from specialist referral centers.',
+      publicationUrl: 'https://example.org/research/hearing-loss-rural-ethiopia',
+      contentBlocks: [
+        { id: 'b1', type: 'paragraph', data: { text: 'This brief summarizes patterns observed across school screening programs and highlights the need for routine audiometry in underserved communities.' } },
+      ],
+      createdAt: ts('2024-11-05'),
+      updatedAt: now,
+    },
+  ],
+
+  teamDepartments: [
+    { id: 'dept-ent', name: 'ENT Specialists', slug: 'ent-specialists', description: 'Clinical ENT specialists and surgeons', sortOrder: 1 },
+    { id: 'dept-nurses', name: 'Nurses', slug: 'nurses', description: 'Nursing and clinical support staff', sortOrder: 2 },
+    { id: 'dept-outreach', name: 'Outreach Coordinators', slug: 'outreach-coordinators', description: 'Community outreach and field coordination', sortOrder: 3 },
+    { id: 'dept-media', name: 'Media and Storytelling', slug: 'media-and-storytelling', description: 'Communications, media, and patient stories', sortOrder: 4 },
+    { id: 'dept-ops', name: 'Operations', slug: 'operations', description: 'Operations and program administration', sortOrder: 5 },
+    { id: 'dept-advisors', name: 'Advisors', slug: 'advisors', description: 'Medical and organizational advisors', sortOrder: 6 },
+  ],
+
   teamMembers: [
     { id: 'tm1', slug: 'dr-selam-tadesse', name: 'Dr. Selam Tadesse', role: 'Lead ENT Specialist', specialty: 'Otology & Hearing Restoration', bio: 'Dr. Selam leads clinical outreach missions and supervises hearing screening programs across East Africa.', image: '/images/ent_specialists_clinic_new.png', email: 'selam@healingvoices.org', department: 'ENT Specialists', qualifications: ['MD', 'ENT Fellowship'], yearsExperience: 12, socialLinks: { linkedin: '#' }, featured: true, published: true, status: 'published', createdAt: now, updatedAt: now },
     { id: 'tm2', slug: 'dr-abebe-kebede', name: 'Dr. Abebe Kebede', role: 'ENT Surgeon', specialty: 'Pediatric ENT', bio: 'Specializes in pediatric ear conditions and school-based screening programs.', image: '/images/about-clinic.png', department: 'ENT Specialists', qualifications: ['MD', 'ENT Surgery'], yearsExperience: 10, socialLinks: {}, featured: true, published: true, status: 'published', createdAt: now, updatedAt: now },
@@ -440,7 +501,7 @@ export const seedData: CMSData = {
     impactStats: [
       { id: 's1', number: '2,400+', label: 'Patients Screened', description: 'Across mobile clinics and screening missions.', image: '/images/impact-1.jpg' },
       { id: 's2', number: '25+', label: 'Towns Reached', description: 'Communities across Africa served.', image: '/images/impact-2.jpg' },
-      { id: 's3', number: '680+', label: 'Consultations Completed', description: 'Specialist ENT consultations delivered.', image: '/images/impact-3.jpg' },
+      { id: 's3', number: '680+', label: 'Consultations Completed', description: 'Specialist ENT consultations delivered.', image: CONSULTATIONS_COMPLETED_IMAGE },
     ],
     featuredCampaignIds: ['c1', 'c2', 'c5'],
     featuredStoryIds: ['a1', 'a7', 'a5'],

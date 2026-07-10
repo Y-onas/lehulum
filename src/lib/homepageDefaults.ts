@@ -1,6 +1,8 @@
 import { resolveCmsImageFromSources } from '@/lib/cmsImage';
 import type { Article, FaqItem, HomepageConfig, ImpactStat, Partner, SiteSettings, Work } from '@/types/content';
 
+export const CONSULTATIONS_COMPLETED_IMAGE = '/images/Consultations Completed.jpg';
+
 export const DEFAULT_IMPACT_STATS: ImpactStat[] = [
   {
     id: 'default-s1',
@@ -21,7 +23,7 @@ export const DEFAULT_IMPACT_STATS: ImpactStat[] = [
     number: '680+',
     label: 'Consultations Completed',
     description: 'Specialist ENT consultations delivered.',
-    image: '/images/impact-3.jpg',
+    image: CONSULTATIONS_COMPLETED_IMAGE,
   },
 ];
 
@@ -175,7 +177,7 @@ export function buildImpactStatsFromContent(works: Work[], articles: Article[]):
       number: formatStat(consultations),
       label: 'Consultations Completed',
       description: 'Specialist ENT consultations delivered.',
-      image: '/images/impact-3.jpg',
+      image: CONSULTATIONS_COMPLETED_IMAGE,
     });
   }
 
