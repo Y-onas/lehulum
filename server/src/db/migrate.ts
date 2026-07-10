@@ -113,6 +113,11 @@ export async function runMigrations() {
     '014_contact_page_config.sql',
     '015_video_synced_from_content.sql',
     '016_video_platform.sql',
+    '017_seed_faq_items.sql',
+    '018_partners.sql',
+    '019_research_team_members.sql',
+    '020_research_link_preview.sql',
+    '021_video_standalone.sql',
   ];
 
   for (const migration of migrations) {

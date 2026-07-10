@@ -74,8 +74,15 @@ class PublicAPI {
 
   // Research
   async getResearchPosts(params?: { page?: number; limit?: number }) {
-    const query = params ? `?${new URLSearchParams(params as any)}` : '';
-    return this.request<{ data: { items: any[] } }>(`/research/public${query}`);
+    const query = params ? `?${new URLSearchParams(params as Record<string, string>)}` : '';
+    return this.request<{ data: { items: any[]; total: number } }>(`/research/public${query}`);
+  }
+
+  async getResearchByTeamMember(teamMemberIdOrSlug: string, params?: { page?: number; limit?: number }) {
+    const query = params ? `?${new URLSearchParams(params as Record<string, string>)}` : '';
+    return this.request<{ data: { items: any[]; teamMember: any; total: number } }>(
+      `/research/public/by-team/${teamMemberIdOrSlug}${query}`
+    );
   }
 
   async getResearchPost(slug: string) {
@@ -109,6 +116,16 @@ class PublicAPI {
   async getVideos(params?: { featured?: boolean }) {
     const query = params ? `?${new URLSearchParams(params as any)}` : '';
     return this.request<{ data: any[] }>(`/videos${query}`);
+  }
+
+  // FAQ
+  async getFaqItems() {
+    return this.request<{ data: { items: any[] } }>('/faq');
+  }
+
+  // Partners
+  async getPartners() {
+    return this.request<{ data: { items: any[] } }>('/partners');
   }
 
   // Topics

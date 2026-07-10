@@ -87,6 +87,11 @@ export function mapSectionPost(post: any): SectionPost {
     methodology: post.methodology,
     findingsSummary: post.findingsSummary,
     publicationUrl: post.publicationUrl,
+    publicationSource: post.publicationSource,
+    previewImageUrl: post.previewImageUrl,
+    previewDescription: post.previewDescription,
+    teamMemberIds: post.teamMemberIds || post.teamMembers?.map((member: any) => member.id) || [],
+    teamMembers: post.teamMembers || [],
     createdAt: post.createdAt,
     updatedAt: post.updatedAt,
   };

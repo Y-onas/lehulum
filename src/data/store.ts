@@ -19,9 +19,10 @@ import { mapSectionPost } from '@/lib/sectionPostMapper';
 import { mergeAboutPageConfig } from '@/lib/aboutPageDefaults';
 import { mergeContactPageConfig } from '@/lib/contactPageDefaults';
 import { CONSULTATIONS_COMPLETED_IMAGE, PATIENTS_SCREENED_IMAGE } from '@/lib/homepageDefaults';
+import { DEFAULT_FOOTER_MARQUEE_WORDS } from '@/lib/footerDefaults';
 
 const STORAGE_KEY = 'lehulum_cms_data';
-const STORAGE_VERSION = '3.7'; // Patients Screened image replaces impact-1
+const STORAGE_VERSION = '3.8'; // Footer marquee: Pan-Africanism + Campaign
 const VERSION_KEY = 'lehulum_cms_version';
 const API_BASE = import.meta.env.VITE_API_URL || '/api';
 
@@ -339,6 +340,8 @@ export class ContentStore {
         topicsRes,
         locationsRes,
         packagesRes,
+        faqRes,
+        partnersRes,
       ] = await Promise.all([
         publicAPI.getSiteSettings(),
         publicAPI.getCampaigns(),
@@ -353,6 +356,8 @@ export class ContentStore {
         publicAPI.getTopics(),
         publicAPI.getLocations(),
         publicAPI.getDonationPackages(),
+        publicAPI.getFaqItems(),
+        publicAPI.getPartners(),
       ]);
 
       const campaigns = responseItems(campaignsRes);
@@ -367,6 +372,15 @@ export class ContentStore {
       const topics = responseItems(topicsRes);
       const locations = responseItems(locationsRes);
       const donationPackages = responseItems(packagesRes);
+      const faqItems = responseItems(faqRes).map((item: any) => ({
+        id: item.id,
+        question: item.question,
+        answer: item.answer,
+      }));
+      const partners = responseItems(partnersRes).map((item: any) => ({
+        id: item.id,
+        name: item.name,
+      }));
       const storyDetails = await Promise.all(
         stories.map(async (story: any) => {
           if (!story.slug) return story;
@@ -419,7 +433,10 @@ export class ContentStore {
           address: settingsRes.data.address || '',
           socialLinks: settingsRes.data.social_links || {},
           youtubeChannel: settingsRes.data.youtube_channel || '',
-          footerMarqueeWords: settingsRes.data.footer_marquee_words || [],
+          footerMarqueeWords:
+            settingsRes.data.footer_marquee_words?.length > 0
+              ? settingsRes.data.footer_marquee_words
+              : [...DEFAULT_FOOTER_MARQUEE_WORDS],
           footerLinks: settingsRes.data.footer_links || [],
           aboutPage,
           contactPage,
@@ -488,6 +505,8 @@ export class ContentStore {
           aboutHeading: aboutPage.storyHeading || this.data.homepage.aboutHeading,
           aboutBody: aboutPage.aboutBody || this.data.homepage.aboutBody,
           aboutImage: aboutPage.aboutImage?.trim() || '',
+          faqItems,
+          partners,
         },
         contactSubmissions: this.data.contactSubmissions, // Keep local submissions
       }) as CMSData;

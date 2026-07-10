@@ -53,6 +53,7 @@ import TeamMembers from './pages/admin/TeamMembers.tsx';
 import TeamMemberEditor from './pages/admin/TeamMemberEditor.tsx';
 import AdminUsers from './pages/admin/AdminUsers.tsx';
 import Topics from './pages/admin/Topics.tsx';
+import FaqAdmin from './pages/admin/Faq.tsx';
 import TeamDepartments from './pages/admin/TeamDepartments.tsx';
 import Locations from './pages/admin/Locations.tsx';
 import Categories from './pages/admin/Categories.tsx';
@@ -67,6 +68,7 @@ import SettingsRoles from './pages/admin/SettingsRoles.tsx';
 import SettingsFooter from './pages/admin/SettingsFooter.tsx';
 import AboutPageEditor from './pages/admin/AboutPageEditor.tsx';
 import ContactPageEditor from './pages/admin/ContactPageEditor.tsx';
+import PartnersPage from './pages/admin/PartnersPage.tsx';
 import AuditLog from './pages/admin/AuditLog.tsx';
 import Campaigns from './pages/admin/Campaigns.tsx';
 import CampaignEditor from './pages/admin/CampaignEditor.tsx';
@@ -74,6 +76,9 @@ import StoriesAdmin from './pages/admin/StoriesPage.tsx';
 import StoryEditor from './pages/admin/StoryEditor.tsx';
 import SectionPostsAdmin from './pages/admin/SectionPostsAdmin.tsx';
 import SectionPostEditor from './pages/admin/SectionPostEditor.tsx';
+import ResearchAdmin from './pages/admin/ResearchAdmin.tsx';
+import ResearchEditor from './pages/admin/ResearchEditor.tsx';
+import TeamMemberResearchPage from './pages/TeamMemberResearchPage.tsx';
 import StoryTypes from './pages/admin/StoryTypes.tsx';
 
 const clerkPubKey = import.meta.env.VITE_CLERK_PUBLISHABLE_KEY;
@@ -114,8 +119,8 @@ createRoot(document.getElementById('root')!).render(
             <Route path="/telehealth" element={<TeleHealthPage />} />
             <Route path="/telehealth/:slug" element={<SectionPostDetailPage section="telehealth" />} />
             <Route path="/research" element={<ResearchPage />} />
-            <Route path="/research/:slug" element={<SectionPostDetailPage section="research" />} />
             <Route path="/team" element={<TeamPage />} />
+            <Route path="/team/:slug/research" element={<TeamMemberResearchPage />} />
             <Route path="/team/:slug" element={<TeamMemberPage />} />
             <Route path="/contact" element={<ContactPage />} />
             <Route path="/search" element={<SearchPage />} />
@@ -145,17 +150,19 @@ createRoot(document.getElementById('root')!).render(
               <Route path="telehealth" element={<SectionPostsAdmin section="telehealth" />} />
               <Route path="telehealth/new" element={<SectionPostEditor section="telehealth" />} />
               <Route path="telehealth/:id/edit" element={<SectionPostEditor section="telehealth" />} />
-              <Route path="research" element={<SectionPostsAdmin section="research" />} />
-              <Route path="research/new" element={<SectionPostEditor section="research" />} />
-              <Route path="research/:id/edit" element={<SectionPostEditor section="research" />} />
+              <Route path="research" element={<ResearchAdmin />} />
+              <Route path="research/new" element={<ResearchEditor />} />
+              <Route path="research/:id/edit" element={<ResearchEditor />} />
               <Route path="videos" element={<Videos />} />
               <Route path="works" element={<WorksAdmin />} />
               <Route path="works/new" element={<WorkEditor />} />
               <Route path="works/:id/edit" element={<WorkEditor />} />
               <Route path="reports" element={<Reports />} />
+              <Route path="faq" element={<FaqAdmin />} />
               <Route path="pages" element={<StaticPages />} />
               <Route path="pages/about" element={<AboutPageEditor />} />
               <Route path="pages/contact" element={<ContactPageEditor />} />
+              <Route path="pages/partners" element={<PartnersPage />} />
               <Route path="campaigns" element={<Campaigns />} />
               <Route path="campaigns/new" element={<CampaignEditor />} />
               <Route path="campaigns/:id/edit" element={<CampaignEditor />} />

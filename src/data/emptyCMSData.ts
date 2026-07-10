@@ -1,5 +1,6 @@
 import { DEFAULT_ABOUT_PAGE_CONFIG } from '@/lib/aboutPageDefaults';
 import { DEFAULT_CONTACT_PAGE_CONFIG } from '@/lib/contactPageDefaults';
+import { DEFAULT_FOOTER_MARQUEE_WORDS } from '@/lib/footerDefaults';
 
 /** Empty CMS shell — public site shows only what you create in admin / API. */
 export const emptyCMSData: CMSData = {
@@ -56,7 +57,7 @@ export const emptyCMSData: CMSData = {
     aboutHistory: '',
     socialLinks: {},
     youtubeChannel: '',
-    footerMarqueeWords: [],
+    footerMarqueeWords: [...DEFAULT_FOOTER_MARQUEE_WORDS],
     footerLinks: [],
     aboutPage: { ...DEFAULT_ABOUT_PAGE_CONFIG },
     contactPage: { ...DEFAULT_CONTACT_PAGE_CONFIG },

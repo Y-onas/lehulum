@@ -22,6 +22,9 @@ import auditLogsRoutes from './modules/audit-logs/audit-logs.routes.js';
 import storiesRoutes from './modules/stories/stories.routes.js';
 import teleHealthRoutes from './modules/section-posts/tele-health.routes.js';
 import researchRoutes from './modules/section-posts/research.routes.js';
+import faqRoutes from './modules/faq/faq.routes.js';
+import partnersRoutes from './modules/partners/partners.routes.js';
+import linkPreviewRoutes from './modules/link-preview/link-preview.routes.js';
 
 const clientDist = path.resolve(process.cwd(), 'dist');
 
@@ -61,6 +64,9 @@ export function createApp() {
   app.use('/api/stories', storiesRoutes);
   app.use('/api/tele-health', teleHealthRoutes);
   app.use('/api/research', researchRoutes);
+  app.use('/api/faq', faqRoutes);
+  app.use('/api/partners', partnersRoutes);
+  app.use('/api/link-preview', linkPreviewRoutes);
 
   // Production: serve Vite build (same Render service as API)
   if (process.env.NODE_ENV === 'production' && fs.existsSync(clientDist)) {

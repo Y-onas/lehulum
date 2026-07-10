@@ -28,7 +28,7 @@ export const SECTIONS: Record<SectionKey, SectionConfig> = {
     key: 'research',
     label: 'Research',
     title: 'Research',
-    subtitle: 'Field research, program evaluation, and evidence from our ENT outreach work.',
+    subtitle: 'Published research and collaborative publications from our ENT specialists.',
     publicPath: '/research',
     adminPath: '/admin/research',
     apiPath: '/research',

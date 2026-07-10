@@ -37,13 +37,53 @@ export const createTeleHealthPostSchema = basePostSchema.extend({
 
 export const updateTeleHealthPostSchema = createTeleHealthPostSchema.partial();
 
-export const createResearchPostSchema = basePostSchema.extend({
-  methodology: z.string().optional(),
-  findingsSummary: z.string().optional(),
-  publicationUrl: z.string().url().optional().or(z.literal('')),
+const researchPublishRules = (
+  data: { status?: string; publicationUrl?: string },
+  ctx: z.RefinementCtx
+) => {
+  if (data.status !== 'published') return;
+
+  if (!data.publicationUrl?.trim()) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      message: 'Publication link is required to publish research',
+      path: ['publicationUrl'],
+    });
+  }
+};
+
+const researchTeamMemberRules = (
+  data: { teamMemberIds?: string[] },
+  ctx: z.RefinementCtx
+) => {
+  if (data.teamMemberIds !== undefined && data.teamMemberIds.length === 0) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      message: 'At least one team member must be selected',
+      path: ['teamMemberIds'],
+    });
+  }
+};
+
+const researchPostBaseSchema = z.object({
+  title: z.string().min(1).max(500),
+  slug: z.string().min(1).max(500).regex(/^[a-z0-9-]+$/).optional(),
+  publicationUrl: z.union([z.string().url().max(2000), z.literal('')]).optional(),
+  publicationSource: z.string().max(100).optional(),
+  publishedDate: z.string().optional(),
+  teamMemberIds: z.array(z.string()).min(1, 'At least one team member must be selected'),
+  status: z.enum(['draft', 'published', 'archived']).default('draft'),
+  isFeatured: z.boolean().default(false),
+  seoTitle: z.string().max(255).optional(),
+  seoDescription: z.string().optional(),
 });
 
-export const updateResearchPostSchema = createResearchPostSchema.partial();
+export const createResearchPostSchema = researchPostBaseSchema.superRefine(researchPublishRules);
+
+export const updateResearchPostSchema = researchPostBaseSchema
+  .partial()
+  .superRefine(researchTeamMemberRules)
+  .superRefine(researchPublishRules);
 
 export const sectionPostQuerySchema = z.object({
   page: z.coerce.number().int().positive().default(1),
@@ -52,4 +92,9 @@ export const sectionPostQuerySchema = z.object({
   search: z.string().optional(),
   isFeatured: z.coerce.boolean().optional(),
   includeDeleted: z.coerce.boolean().default(false),
+});
+
+export const researchByTeamQuerySchema = z.object({
+  page: z.coerce.number().int().positive().default(1),
+  limit: z.coerce.number().int().positive().max(100).default(20),
 });

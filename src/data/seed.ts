@@ -28,6 +28,8 @@ function ytThumb(url: string) {
   return `https://img.youtube.com/vi/${ytId(url)}/hqdefault.jpg`;
 }
 
+import { DEFAULT_FOOTER_MARQUEE_WORDS } from '@/lib/footerDefaults';
+
 export const seedData: CMSData = {
   topics: [
     { id: 't1', name: 'ENT Care', slug: 'ent-care', description: 'Ear, nose, and throat specialist outreach', color: '#F5C400' },
@@ -543,7 +545,7 @@ export const seedData: CMSData = {
     address: 'Africa-wide operations',
     socialLinks: { facebook: '#', instagram: '#', linkedin: '#', youtube: '#', twitter: '#' },
     youtubeChannel: 'https://www.youtube.com',
-    footerMarqueeWords: ['Hearing', 'Care', 'Outreach', 'Community', 'Hope', 'Health'],
+    footerMarqueeWords: [...DEFAULT_FOOTER_MARQUEE_WORDS],
     footerLinks: [
       { label: 'Our Work', href: '/our-work' },
       { label: 'Stories', href: '/stories' },

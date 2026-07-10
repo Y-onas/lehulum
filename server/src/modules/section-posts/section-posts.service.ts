@@ -6,6 +6,13 @@ import {
   pruneOrphanSyncedVideos,
   syncContentBlockVideos,
 } from '../videos/video-sync.service.js';
+import {
+  attachTeamMembersToResearchPosts,
+  getTeamMembersForResearchPost,
+  inferPublicationSource,
+  syncResearchTeamMembers,
+} from './research-team.service.js';
+import { resolveResearchLinkPreview, normalizePreviewUrl } from '../link-preview/link-preview.service.js';
 
 export type SectionPostTable = 'tele_health_posts' | 'research_posts';
 
@@ -65,6 +72,9 @@ function mapRow(table: SectionPostTable, row: any) {
     methodology: row.methodology,
     findingsSummary: row.findings_summary,
     publicationUrl: row.publication_url,
+    publicationSource: row.publication_source,
+    previewImageUrl: row.preview_image_url,
+    previewDescription: row.preview_description,
   };
 }
 
@@ -139,8 +149,14 @@ export function createSectionPostsService(table: SectionPostTable) {
       [...values, limit, offset]
     );
 
+    const mappedItems = rows.map((row) => mapRow(table, row));
+    const items =
+      table === 'research_posts'
+        ? await attachTeamMembersToResearchPosts(mappedItems)
+        : mappedItems;
+
     return {
-      items: rows.map((row) => mapRow(table, row)),
+      items,
       total,
       page: Math.floor(offset / limit) + 1,
       limit,
@@ -161,7 +177,17 @@ export function createSectionPostsService(table: SectionPostTable) {
       throw new ApiError(404, 'Post not found');
     }
 
-    return mapRow(table, row);
+    const mapped = mapRow(table, row);
+    if (table === 'research_posts') {
+      const teamMembers = await getTeamMembersForResearchPost(mapped.id);
+      return {
+        ...mapped,
+        teamMembers,
+        teamMemberIds: teamMembers.map((member) => member.id),
+      };
+    }
+
+    return mapped;
   }
 
   async function syncPostVideos(postId: string, userId: string, client?: import('pg').PoolClient) {
@@ -230,13 +256,27 @@ export function createSectionPostsService(table: SectionPostTable) {
           ]
         );
       } else {
+        const normalizedPublicationUrl = data.publicationUrl
+          ? normalizePreviewUrl(data.publicationUrl)
+          : null;
+        const linkPreview = normalizedPublicationUrl
+          ? await resolveResearchLinkPreview(normalizedPublicationUrl)
+          : { previewImageUrl: null, previewDescription: null, publicationSource: null };
+
+        const publicationSource =
+          data.publicationSource ||
+          linkPreview.publicationSource ||
+          inferPublicationSource(normalizedPublicationUrl) ||
+          null;
+
         await client.query(
           `INSERT INTO ${table}
-            (id, title, slug, excerpt, summary, methodology, findings_summary, publication_url,
+            (id, title, slug, excerpt, summary, methodology, findings_summary, publication_url, publication_source,
+             preview_image_url, preview_description,
              hero_image_id, card_image_id, author_name, author_role, location_id,
              published_date, read_time_minutes, status, is_featured, seo_title, seo_description,
              content_blocks, created_by, updated_by)
-           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$21)`,
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$24)`,
           [
             id,
             data.title,
@@ -245,7 +285,10 @@ export function createSectionPostsService(table: SectionPostTable) {
             data.summary || null,
             data.methodology || null,
             data.findingsSummary || null,
-            data.publicationUrl || null,
+            normalizedPublicationUrl,
+            publicationSource,
+            linkPreview.previewImageUrl,
+            linkPreview.previewDescription,
             data.heroImageId || null,
             data.cardImageId || null,
             data.authorName || null,
@@ -261,6 +304,8 @@ export function createSectionPostsService(table: SectionPostTable) {
             userId,
           ]
         );
+
+        await syncResearchTeamMembers(id, data.teamMemberIds, client);
       }
 
       await syncPostVideos(id, userId, client);
@@ -302,6 +347,9 @@ export function createSectionPostsService(table: SectionPostTable) {
       methodology: 'methodology',
       findingsSummary: 'findings_summary',
       publicationUrl: 'publication_url',
+      publicationSource: 'publication_source',
+      previewImageUrl: 'preview_image_url',
+      previewDescription: 'preview_description',
     };
 
     const fieldMap = {
@@ -338,6 +386,41 @@ export function createSectionPostsService(table: SectionPostTable) {
       );
     }
 
+    if (table === 'research_posts') {
+      if (data.publicationUrl !== undefined) {
+        const normalizedPublicationUrl = data.publicationUrl
+          ? normalizePreviewUrl(data.publicationUrl)
+          : null;
+        const linkPreview = normalizedPublicationUrl
+          ? await resolveResearchLinkPreview(normalizedPublicationUrl)
+          : { previewImageUrl: null, previewDescription: null, publicationSource: null };
+        await query(
+          `UPDATE research_posts
+           SET publication_url = $1,
+               preview_image_url = $2,
+               preview_description = $3,
+               publication_source = COALESCE($4, publication_source),
+               updated_at = CURRENT_TIMESTAMP
+           WHERE id = $5`,
+          [
+            normalizedPublicationUrl,
+            linkPreview.previewImageUrl,
+            linkPreview.previewDescription,
+            data.publicationSource ||
+              linkPreview.publicationSource ||
+              inferPublicationSource(normalizedPublicationUrl),
+            id,
+          ]
+        );
+      } else if (data.publicationSource === undefined && data.publicationUrl !== undefined) {
+        const inferred = inferPublicationSource(data.publicationUrl);
+        if (inferred) {
+          await query('UPDATE research_posts SET publication_source = $1 WHERE id = $2', [inferred, id]);
+        }
+      }
+      await syncResearchTeamMembers(id, data.teamMemberIds);
+    }
+
     await syncPostVideos(id, userId);
 
     return getPostByIdOrSlug(id);
@@ -369,3 +452,5 @@ export function createSectionPostsService(table: SectionPostTable) {
 
 export const teleHealthService = createSectionPostsService('tele_health_posts');
 export const researchService = createSectionPostsService('research_posts');
+
+export { listResearchByTeamMember } from './research-team.service.js';

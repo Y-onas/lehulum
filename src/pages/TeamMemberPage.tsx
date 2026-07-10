@@ -16,6 +16,8 @@ import {
   BioSectionBlocks,
   BioSectionHeading,
 } from '@/components/shared/TeamBioContent';
+import ResearchCard from '@/components/shared/ResearchCard';
+import { researchForTeamMember } from '@/lib/research';
 
 const SOCIAL_LABELS: Record<string, string> = {
   linkedin: 'LinkedIn',
@@ -52,6 +54,7 @@ export default function TeamMemberPage() {
   const socialEntries = Object.entries(member.socialLinks || {}).filter(
     ([, url]) => url && url !== '#',
   );
+  const memberResearch = researchForTeamMember(data.researchPosts, member.id).slice(0, 3);
 
   return (
     <>
@@ -200,6 +203,36 @@ export default function TeamMemberPage() {
                     </li>
                   ))}
                 </ul>
+              </section>
+            )}
+
+            {memberResearch.length > 0 && (
+              <section
+                id="published-research"
+                className="rounded-3xl border border-[#F5C400]/20 bg-[#F4F4F2] p-8 md:p-10 scroll-mt-28"
+              >
+                <div className="flex flex-wrap items-end justify-between gap-4 mb-6">
+                  <div>
+                    <div className="section-label mb-2">
+                      <span className="dot-indicator" />
+                      Publications
+                    </div>
+                    <BioSectionHeading heading="Published Research" />
+                  </div>
+                  <Link
+                    to={`/team/${member.slug}/research`}
+                    className="inline-flex items-center gap-2 rounded-full border border-gray-200 bg-white px-4 py-2 text-sm font-medium text-[#050505] hover:border-[#F5C400] hover:text-[#F5C400] transition-colors"
+                  >
+                    View All
+                    <ArrowRight size={14} />
+                  </Link>
+                </div>
+
+                <div className="grid gap-4">
+                  {memberResearch.map((post) => (
+                    <ResearchCard key={post.id} post={post} compact />
+                  ))}
+                </div>
               </section>
             )}
 

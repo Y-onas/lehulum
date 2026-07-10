@@ -20,6 +20,14 @@ const MANAGED_PAGES = [
     editPath: '/admin/pages/contact',
     description: 'Contact details, intro copy, and hero — same form as the public page',
   },
+  {
+    id: 'partners',
+    title: 'Partners & Collaborators',
+    slug: 'partners',
+    publicPath: '/',
+    editPath: '/admin/pages/partners',
+    description: 'Partner names shown in the homepage marquee',
+  },
 ] as const;
 
 export default function StaticPages() {

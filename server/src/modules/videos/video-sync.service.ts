@@ -149,9 +149,8 @@ export async function upsertVideoFromUrl(options: UpsertVideoOptions): Promise<s
           location_id = COALESCE($7, location_id),
 
           published = $8,
-
           synced_from_content = true,
-
+          is_standalone = false,
           updated_at = CURRENT_TIMESTAMP
 
         WHERE id = $9
@@ -189,10 +188,8 @@ export async function upsertVideoFromUrl(options: UpsertVideoOptions): Promise<s
     await runQuery(options.client, `
 
       INSERT INTO videos
-
-        (id, youtube_url, youtube_video_id, platform, thumbnail_url, title, caption, category, location_id, published, created_by, synced_from_content)
-
-      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, true)
+        (id, youtube_url, youtube_video_id, platform, thumbnail_url, title, caption, category, location_id, published, created_by, synced_from_content, is_standalone)
+      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, true, false)
 
     `, [
 
@@ -300,56 +297,59 @@ export async function syncLinkedVideos(
 
 
 
-const PRUNE_ORPHAN_SQL = `
-
-  DELETE FROM videos v
-
-  WHERE v.synced_from_content = true
-
-    AND NOT EXISTS (SELECT 1 FROM work_videos wv WHERE wv.video_id = v.id)
-
-    AND NOT EXISTS (SELECT 1 FROM campaign_videos cv WHERE cv.video_id = v.id)
-
-    AND NOT EXISTS (
-
+/** SQL fragment: true when a video should appear on the public Videos page. */
+export const VIDEO_IS_LINKED_SQL = `
+  (
+    v.is_standalone = true
+    OR EXISTS (SELECT 1 FROM work_videos wv WHERE wv.video_id = v.id)
+    OR EXISTS (SELECT 1 FROM campaign_videos cv WHERE cv.video_id = v.id)
+    OR EXISTS (
       SELECT 1
-
       FROM story_blocks sb
-
       INNER JOIN stories s ON s.id = sb.story_id AND s.deleted_at IS NULL
-
       WHERE sb.type = 'video'
-
         AND sb.data::text LIKE '%' || v.youtube_video_id || '%'
-
     )
-
-    AND NOT EXISTS (
-
+    OR EXISTS (
       SELECT 1
-
       FROM tele_health_posts tp
-
       WHERE tp.deleted_at IS NULL
-
         AND tp.content_blocks::text LIKE '%' || v.youtube_video_id || '%'
-
     )
-
-    AND NOT EXISTS (
-
+    OR EXISTS (
       SELECT 1
-
       FROM research_posts rp
-
       WHERE rp.deleted_at IS NULL
-
         AND rp.content_blocks::text LIKE '%' || v.youtube_video_id || '%'
-
     )
+  )
+`;
 
+const PRUNE_ORPHAN_SQL = `
+  DELETE FROM videos v
+  WHERE v.is_standalone = false
+    AND NOT EXISTS (SELECT 1 FROM work_videos wv WHERE wv.video_id = v.id)
+    AND NOT EXISTS (SELECT 1 FROM campaign_videos cv WHERE cv.video_id = v.id)
+    AND NOT EXISTS (
+      SELECT 1
+      FROM story_blocks sb
+      INNER JOIN stories s ON s.id = sb.story_id AND s.deleted_at IS NULL
+      WHERE sb.type = 'video'
+        AND sb.data::text LIKE '%' || v.youtube_video_id || '%'
+    )
+    AND NOT EXISTS (
+      SELECT 1
+      FROM tele_health_posts tp
+      WHERE tp.deleted_at IS NULL
+        AND tp.content_blocks::text LIKE '%' || v.youtube_video_id || '%'
+    )
+    AND NOT EXISTS (
+      SELECT 1
+      FROM research_posts rp
+      WHERE rp.deleted_at IS NULL
+        AND rp.content_blocks::text LIKE '%' || v.youtube_video_id || '%'
+    )
   RETURNING v.id
-
 `;
 
 

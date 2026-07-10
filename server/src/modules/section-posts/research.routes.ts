@@ -3,14 +3,29 @@ import { requireAuth, type AuthRequest } from '../auth/auth.middleware.js';
 import { requirePermission } from '../rbac/rbac.middleware.js';
 import { validateBody } from '../../shared/middleware/validate.middleware.js';
 import { logAuditAction } from '../audit-logs/audit-logs.service.js';
-import { researchService } from './section-posts.service.js';
+import { researchService, listResearchByTeamMember } from './section-posts.service.js';
 import {
   createResearchPostSchema,
   updateResearchPostSchema,
   sectionPostQuerySchema,
+  researchByTeamQuerySchema,
 } from './section-posts.validation.js';
 
 const router = Router();
+
+router.get('/public/by-team/:teamMemberIdOrSlug', async (req, res, next) => {
+  try {
+    const params = researchByTeamQuerySchema.parse(req.query);
+    const result = await listResearchByTeamMember(req.params.teamMemberIdOrSlug, {
+      limit: params.limit,
+      offset: (params.page - 1) * params.limit,
+      publishedOnly: true,
+    });
+    res.json({ success: true, data: result });
+  } catch (error) {
+    next(error);
+  }
+});
 
 router.get('/public', async (req, res, next) => {
   try {

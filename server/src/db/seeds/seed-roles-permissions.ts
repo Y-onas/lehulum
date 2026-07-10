@@ -75,6 +75,9 @@ export async function seedRolesAndPermissions() {
 
     // Pages
     { id: 'pages:manage', name: 'Manage static pages', group: 'Pages' },
+
+    // FAQ
+    { id: 'faq:manage', name: 'Manage FAQ items', group: 'Content' },
     
     // Donation Packages
     { id: 'packages:create', name: 'Create donation packages', group: 'Donations' },
@@ -144,7 +147,7 @@ export async function seedRolesAndPermissions() {
       'media:upload', 'media:update', 'videos:create', 'videos:update',
       'works:create', 'works:update', 'reports:create', 'reports:update',
       'campaigns:create', 'campaigns:update', 'campaigns:delete',
-      'pages:manage',
+      'pages:manage', 'faq:manage',
       'team:create', 'team:update', 'locations:manage', 'topics:manage', 'team_departments:manage',
     ],
     medical_reviewer: [

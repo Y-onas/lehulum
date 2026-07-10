@@ -2,6 +2,7 @@ import { Link, useLocation } from 'react-router';
 import { ArrowRight } from 'lucide-react';
 import { useSiteSettings } from '@/contexts/CMSContext';
 import OptimizedImage from '@/components/shared/OptimizedImage';
+import { DEFAULT_FOOTER_LINKS, DEFAULT_FOOTER_MARQUEE_WORDS } from '@/lib/footerDefaults';
 
 export default function Footer() {
   const settings = useSiteSettings();
@@ -10,16 +11,11 @@ export default function Footer() {
   const marqueeWords =
     settings.footerMarqueeWords.length > 0
       ? settings.footerMarqueeWords
-      : ['Hearing', 'Care', 'Outreach', 'Community', 'Hope', 'Health'];
+      : [...DEFAULT_FOOTER_MARQUEE_WORDS];
   const footerLinks =
     settings.footerLinks.length > 0
       ? settings.footerLinks
-      : [
-          { label: 'Our Work', href: '/our-work' },
-          { label: 'Stories', href: '/stories' },
-          { label: 'Videos', href: '/videos' },
-          { label: 'Contact', href: '/contact' },
-        ];
+      : [...DEFAULT_FOOTER_LINKS];
 
   const scrollTo = (id: string) => {
     if (isHomePage) document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' });
@@ -85,10 +81,16 @@ export default function Footer() {
       </div>
 
       <div className="mt-12 overflow-hidden border-t border-white/5 pt-6">
-        <div className="flex animate-marquee whitespace-nowrap">
-          {[...marqueeWords, ...marqueeWords, ...marqueeWords, ...marqueeWords].map((word, i) => (
-            <span key={i} className="text-4xl md:text-6xl font-bold text-white/10 mx-8 select-none">
-              {word}<span className="mx-4 text-[#F5C400]/20">&#10038;</span>
+        <div className="flex w-max animate-marquee whitespace-nowrap [animation-duration:50s]">
+          {[...marqueeWords, ...marqueeWords].map((word, i) => (
+            <span
+              key={`${word}-${i}`}
+              className="flex shrink-0 items-center text-4xl md:text-6xl font-bold text-white/10 mx-8 select-none"
+            >
+              {word}
+              <span className="mx-4 text-[#F5C400]/20" aria-hidden>
+                &#10038;
+              </span>
             </span>
           ))}
         </div>

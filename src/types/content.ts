@@ -361,6 +361,11 @@ export interface SectionPost {
   methodology?: string;
   findingsSummary?: string;
   publicationUrl?: string;
+  publicationSource?: string;
+  previewImageUrl?: string;
+  previewDescription?: string;
+  teamMemberIds?: string[];
+  teamMembers?: Array<{ id: string; name: string; slug: string }>;
   createdAt: string;
   updatedAt: string;
 }
