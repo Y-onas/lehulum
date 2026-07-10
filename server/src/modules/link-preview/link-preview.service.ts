@@ -1,9 +1,6 @@
-import { execFile } from 'child_process';
-import { promisify } from 'util';
+import { gotScraping } from 'got-scraping';
 import { logger } from '../../config/logger.js';
-import { uploadImageFromUrl } from '../media/cloudinary.service.js';
-
-const execFileAsync = promisify(execFile);
+import { uploadImage } from '../media/cloudinary.service.js';
 
 export interface LinkPreview {
   title?: string;
@@ -132,37 +129,24 @@ async function fetchHtmlWithNode(url: string): Promise<{ html: string; finalUrl:
   }
 }
 
-async function fetchHtmlWithCurl(url: string): Promise<{ html: string; finalUrl: string } | null> {
+async function fetchHtmlWithScraper(url: string): Promise<{ html: string; finalUrl: string } | null> {
   try {
-    const { stdout } = await execFileAsync(
-      'curl',
-      [
-        '-sL',
-        '--max-time',
-        '20',
-        '-A',
-        BROWSER_HEADERS['User-Agent'],
-        '-H',
-        `Accept: ${BROWSER_HEADERS.Accept}`,
-        '-w',
-        '\n__FINAL_URL__:%{url_effective}',
-        url,
-      ],
-      { maxBuffer: 8 * 1024 * 1024 }
-    );
+    const response = await gotScraping({
+      url,
+      timeout: { request: 20000 },
+      headers: {
+        Accept: BROWSER_HEADERS.Accept,
+        'Accept-Language': BROWSER_HEADERS['Accept-Language'],
+      },
+      responseType: 'text',
+    });
 
-    const marker = '\n__FINAL_URL__:';
-    const markerIndex = stdout.lastIndexOf(marker);
-    if (markerIndex === -1) {
-      return stdout.trim() ? { html: stdout, finalUrl: url } : null;
-    }
+    const html = response.body;
+    if (!html?.trim()) return null;
 
-    const html = stdout.slice(0, markerIndex);
-    const finalUrl = stdout.slice(markerIndex + marker.length).trim() || url;
-
-    return html.trim() ? { html, finalUrl } : null;
+    return { html, finalUrl: response.url || url };
   } catch (error) {
-    logger.warn(`curl fallback failed for ${url}`, error);
+    logger.warn(`Scraper fallback failed for ${url}`, error);
     return null;
   }
 }
@@ -175,8 +159,8 @@ async function fetchPublicationHtml(url: string): Promise<{ html: string; finalU
     return nodeResult;
   }
 
-  logger.info(`Using curl fallback for link preview: ${normalized}`);
-  return fetchHtmlWithCurl(normalized);
+  logger.info(`Using scraper fallback for link preview: ${normalized}`);
+  return fetchHtmlWithScraper(normalized);
 }
 
 export async function fetchLinkPreview(url: string): Promise<LinkPreview> {
@@ -204,6 +188,52 @@ export async function fetchLinkPreview(url: string): Promise<LinkPreview> {
   }
 }
 
+function imageReferer(url: string): string {
+  try {
+    const { hostname, origin } = new URL(url);
+    if (hostname.includes('rgstatic.net') || hostname.includes('researchgate.net')) {
+      return 'https://www.researchgate.net/';
+    }
+    return origin + '/';
+  } catch {
+    return 'https://www.researchgate.net/';
+  }
+}
+
+async function fetchRemoteImageWithScraper(
+  url: string
+): Promise<{ buffer: Buffer; contentType: string } | null> {
+  try {
+    const response = await gotScraping({
+      url,
+      timeout: { request: 20000 },
+      headers: {
+        Accept: 'image/avif,image/webp,image/apng,image/*,*/*;q=0.8',
+        Referer: imageReferer(url),
+      },
+      responseType: 'buffer',
+    });
+
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      return null;
+    }
+
+    const contentType =
+      (typeof response.headers['content-type'] === 'string'
+        ? response.headers['content-type']
+        : undefined) || 'image/jpeg';
+
+    if (!contentType.startsWith('image/')) {
+      return null;
+    }
+
+    return { buffer: response.body, contentType };
+  } catch (error) {
+    logger.warn(`Scraper image fetch failed for ${url}`, error);
+    return null;
+  }
+}
+
 export async function fetchRemoteImage(
   url: string
 ): Promise<{ buffer: Buffer; contentType: string } | null> {
@@ -215,65 +245,25 @@ export async function fetchRemoteImage(
       signal: controller.signal,
       headers: {
         Accept: 'image/avif,image/webp,image/apng,image/*,*/*;q=0.8',
-        Referer: new URL(url).origin + '/',
+        Referer: imageReferer(url),
         'User-Agent': BROWSER_HEADERS['User-Agent'],
       },
     });
 
     if (response.ok) {
       const contentType = response.headers.get('content-type') || 'image/jpeg';
-      const buffer = Buffer.from(await response.arrayBuffer());
-      return { buffer, contentType };
+      if (contentType.startsWith('image/')) {
+        const buffer = Buffer.from(await response.arrayBuffer());
+        return { buffer, contentType };
+      }
     }
   } catch {
-    // fall through to curl
+    // fall through to scraper
   } finally {
     clearTimeout(timeout);
   }
 
-  try {
-    const { stdout } = await execFileAsync(
-      'curl',
-      [
-        '-sL',
-        '--max-time',
-        '20',
-        '-A',
-        BROWSER_HEADERS['User-Agent'],
-        '-H',
-        `Referer: ${new URL(url).origin}/`,
-        url,
-      ],
-      { maxBuffer: 10 * 1024 * 1024, encoding: 'buffer' }
-    );
-
-    if (stdout.length > 0) {
-      const contentType = url.endsWith('.png')
-        ? 'image/png'
-        : url.endsWith('.webp')
-          ? 'image/webp'
-          : 'image/jpeg';
-      return { buffer: stdout, contentType };
-    }
-  } catch (error) {
-    logger.warn(`Image curl fallback failed for ${url}`, error);
-  }
-
-  const cloudinaryUrl = await uploadImageFromUrl(url);
-  if (cloudinaryUrl) {
-    try {
-      const response = await fetch(cloudinaryUrl);
-      if (response.ok) {
-        const contentType = response.headers.get('content-type') || 'image/jpeg';
-        const buffer = Buffer.from(await response.arrayBuffer());
-        return { buffer, contentType };
-      }
-    } catch (error) {
-      logger.warn(`Cloudinary image fetch failed for ${cloudinaryUrl}`, error);
-    }
-  }
-
-  return null;
+  return fetchRemoteImageWithScraper(url);
 }
 
 export function isCachedPreviewImage(url?: string | null): boolean {
@@ -284,10 +274,20 @@ export async function cachePreviewImageUrl(imageUrl?: string | null): Promise<st
   if (!imageUrl?.trim()) return null;
   if (isCachedPreviewImage(imageUrl)) return imageUrl;
 
-  const cached = await uploadImageFromUrl(imageUrl.trim());
-  if (cached) {
-    logger.info(`Cached research preview image to Cloudinary`);
-    return cached;
+  const remote = await fetchRemoteImage(imageUrl.trim());
+  if (!remote) {
+    return imageUrl;
+  }
+
+  try {
+    const uploaded = await uploadImage(remote.buffer, 'research-previews');
+    const cached = uploaded.secure_url || null;
+    if (cached) {
+      logger.info('Cached research preview image to Cloudinary');
+      return cached;
+    }
+  } catch (error) {
+    logger.warn('Failed to upload research preview image to Cloudinary', error);
   }
 
   return imageUrl;

@@ -7,6 +7,10 @@ const API_BASE = import.meta.env.VITE_API_URL || '/api';
 
 function previewImageSrc(imageUrl?: string): string | undefined {
   if (!imageUrl) return undefined;
+  // Only Cloudinary URLs are safe to load directly in the browser.
+  if (imageUrl.includes('res.cloudinary.com')) {
+    return imageUrl;
+  }
   if (/^https?:\/\//i.test(imageUrl)) {
     return `${API_BASE}/link-preview/image?url=${encodeURIComponent(imageUrl)}`;
   }
