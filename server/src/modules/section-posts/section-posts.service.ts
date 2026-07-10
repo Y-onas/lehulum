@@ -94,50 +94,57 @@ function buildSelectSql(table: SectionPostTable) {
 async function hydrateResearchPreviewImages<
   T extends { id: string; previewImageUrl?: string | null; publicationUrl?: string | null; previewDescription?: string | null },
 >(items: T[]): Promise<T[]> {
-  return Promise.all(
-    items.map(async (item) => {
-      const current = item.previewImageUrl;
-      if (current?.includes('res.cloudinary.com')) {
-        return item;
+  const hydrated: T[] = [];
+
+  for (const item of items) {
+    const current = item.previewImageUrl;
+    if (current?.includes('res.cloudinary.com')) {
+      hydrated.push(item);
+      continue;
+    }
+
+    if (!current && item.publicationUrl) {
+      const resolved = await resolveResearchLinkPreview(item.publicationUrl);
+      if (!resolved.previewImageUrl) {
+        hydrated.push(item);
+        continue;
       }
 
-      if (!current && item.publicationUrl) {
-        const resolved = await resolveResearchLinkPreview(item.publicationUrl);
-        if (!resolved.previewImageUrl) {
-          return item;
-        }
+      await query(
+        `UPDATE research_posts
+         SET preview_image_url = $1,
+             preview_description = COALESCE(preview_description, $2)
+         WHERE id = $3`,
+        [resolved.previewImageUrl, resolved.previewDescription, item.id]
+      );
 
-        await query(
-          `UPDATE research_posts
-           SET preview_image_url = $1,
-               preview_description = COALESCE(preview_description, $2)
-           WHERE id = $3`,
-          [resolved.previewImageUrl, resolved.previewDescription, item.id]
-        );
+      hydrated.push({
+        ...item,
+        previewImageUrl: resolved.previewImageUrl,
+        previewDescription: resolved.previewDescription ?? item.previewDescription,
+      });
+      continue;
+    }
 
-        return {
-          ...item,
-          previewImageUrl: resolved.previewImageUrl,
-          previewDescription: resolved.previewDescription ?? item.previewDescription,
-        };
-      }
+    if (!current) {
+      hydrated.push(item);
+      continue;
+    }
 
-      if (!current) {
-        return item;
-      }
+    const cached = await cachePreviewImageUrl(current);
+    if (cached && cached !== current) {
+      await query('UPDATE research_posts SET preview_image_url = $1 WHERE id = $2', [
+        cached,
+        item.id,
+      ]);
+      hydrated.push({ ...item, previewImageUrl: cached });
+      continue;
+    }
 
-      const cached = await cachePreviewImageUrl(current);
-      if (cached && cached !== current) {
-        await query('UPDATE research_posts SET preview_image_url = $1 WHERE id = $2', [
-          cached,
-          item.id,
-        ]);
-        return { ...item, previewImageUrl: cached };
-      }
+    hydrated.push(item);
+  }
 
-      return item;
-    })
-  );
+  return hydrated;
 }
 
 export function createSectionPostsService(table: SectionPostTable) {
@@ -369,7 +376,13 @@ export function createSectionPostsService(table: SectionPostTable) {
   }
 
   async function updatePost(id: string, data: any, userId: string) {
-    const existing = await queryOne(`SELECT id FROM ${table} WHERE id = $1 AND deleted_at IS NULL`, [id]);
+    const existing = await queryOne(
+      table === 'research_posts'
+        ? `SELECT id, publication_url, preview_image_url, preview_description, publication_source
+           FROM ${table} WHERE id = $1 AND deleted_at IS NULL`
+        : `SELECT id FROM ${table} WHERE id = $1 AND deleted_at IS NULL`,
+      [id]
+    );
     if (!existing) {
       throw new ApiError(404, 'Post not found');
     }
@@ -445,14 +458,28 @@ export function createSectionPostsService(table: SectionPostTable) {
         const normalizedPublicationUrl = data.publicationUrl
           ? normalizePreviewUrl(data.publicationUrl)
           : null;
-        const linkPreview = normalizedPublicationUrl
-          ? await resolveResearchLinkPreview(normalizedPublicationUrl)
-          : { previewImageUrl: null, previewDescription: null, publicationSource: null };
+        const previousPublicationUrl = existing.publication_url
+          ? normalizePreviewUrl(existing.publication_url)
+          : null;
+        const publicationUrlChanged = normalizedPublicationUrl !== previousPublicationUrl;
+
+        let linkPreview = {
+          previewImageUrl: existing.preview_image_url as string | null,
+          previewDescription: existing.preview_description as string | null,
+          publicationSource: existing.publication_source as string | null,
+        };
+
+        if (publicationUrlChanged) {
+          linkPreview = normalizedPublicationUrl
+            ? await resolveResearchLinkPreview(normalizedPublicationUrl)
+            : { previewImageUrl: null, previewDescription: null, publicationSource: null };
+        }
+
         await query(
           `UPDATE research_posts
            SET publication_url = $1,
-               preview_image_url = $2,
-               preview_description = $3,
+               preview_image_url = COALESCE($2, preview_image_url),
+               preview_description = COALESCE($3, preview_description),
                publication_source = COALESCE($4, publication_source),
                updated_at = CURRENT_TIMESTAMP
            WHERE id = $5`,

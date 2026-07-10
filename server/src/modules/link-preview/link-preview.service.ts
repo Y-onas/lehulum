@@ -27,6 +27,47 @@ const BROWSER_HEADERS: Record<string, string> = {
     'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36',
 };
 
+const FAIL_COOLDOWN_MS = 15 * 60 * 1000;
+const RESEARCH_GATE_GAP_MS = 2000;
+
+const inFlightPreviews = new Map<string, Promise<LinkPreview>>();
+const inFlightResolves = new Map<
+  string,
+  Promise<{
+    previewImageUrl: string | null;
+    previewDescription: string | null;
+    publicationSource: string | null;
+  }>
+>();
+const previewFailedAt = new Map<string, number>();
+
+let researchGateQueue: Promise<unknown> = Promise.resolve();
+
+function isInPreviewCooldown(url: string): boolean {
+  const failedAt = previewFailedAt.get(url);
+  return Boolean(failedAt && Date.now() - failedAt < FAIL_COOLDOWN_MS);
+}
+
+function markPreviewFailure(url: string): void {
+  previewFailedAt.set(url, Date.now());
+}
+
+function clearPreviewFailure(url: string): void {
+  previewFailedAt.delete(url);
+}
+
+function enqueueResearchGate<T>(task: () => Promise<T>): Promise<T> {
+  const result = researchGateQueue.then(task, task);
+  researchGateQueue = result
+    .then(() => new Promise((resolve) => setTimeout(resolve, RESEARCH_GATE_GAP_MS)))
+    .catch(() => new Promise((resolve) => setTimeout(resolve, RESEARCH_GATE_GAP_MS)));
+  return result;
+}
+
+async function sleep(ms: number): Promise<void> {
+  await new Promise((resolve) => setTimeout(resolve, ms));
+}
+
 function decodeHtmlEntities(value: string): string {
   return value
     .replace(/&amp;/g, '&')
@@ -134,42 +175,54 @@ function hasPreviewMetadata(html: string): boolean {
 }
 
 async function fetchHtmlWithScraper(url: string, attempts = 3): Promise<{ html: string; finalUrl: string } | null> {
-  for (let attempt = 1; attempt <= attempts; attempt += 1) {
-    try {
-      const response = await gotScraping({
-        url,
-        timeout: { request: 20000 },
-        headerGeneratorOptions: {
-          browsers: [{ name: 'chrome', minVersion: 120, maxVersion: 124 }],
-          devices: ['desktop'],
-          operatingSystems: ['windows'],
-          locales: ['en-US'],
-        },
-        headers: {
-          Accept: BROWSER_HEADERS.Accept,
-          'Accept-Language': BROWSER_HEADERS['Accept-Language'],
-        },
-        responseType: 'text',
-      });
+  const run = async (): Promise<{ html: string; finalUrl: string } | null> => {
+    for (let attempt = 1; attempt <= attempts; attempt += 1) {
+      try {
+        const response = await gotScraping({
+          url,
+          timeout: { request: 25000 },
+          headerGeneratorOptions: {
+            browsers: [{ name: 'chrome', minVersion: 120, maxVersion: 124 }],
+            devices: ['desktop'],
+            operatingSystems: ['windows'],
+            locales: ['en-US'],
+          },
+          headers: {
+            Accept: BROWSER_HEADERS.Accept,
+            'Accept-Language': BROWSER_HEADERS['Accept-Language'],
+          },
+          responseType: 'text',
+        });
 
-      const html = response.body;
-      if (!html?.trim()) continue;
+        const html = response.body;
+        if (!html?.trim()) continue;
 
-      const result = { html, finalUrl: response.url || url };
-      if (hasPreviewMetadata(html) || attempt === attempts) {
-        return result;
+        const result = { html, finalUrl: response.url || url };
+        if (hasPreviewMetadata(html)) {
+          return result;
+        }
+
+        if (attempt < attempts) {
+          logger.info(`Scraper retry ${attempt}/${attempts} for link preview: ${url}`);
+          await sleep(2000 * attempt);
+        } else {
+          return null;
+        }
+      } catch (error) {
+        logger.warn(`Scraper attempt ${attempt} failed for ${url}`, error);
+        if (attempt === attempts) return null;
+        await sleep(2000 * attempt);
       }
-
-      logger.info(`Scraper retry ${attempt}/${attempts} for link preview: ${url}`);
-      await new Promise((resolve) => setTimeout(resolve, 600 * attempt));
-    } catch (error) {
-      logger.warn(`Scraper attempt ${attempt} failed for ${url}`, error);
-      if (attempt === attempts) return null;
-      await new Promise((resolve) => setTimeout(resolve, 600 * attempt));
     }
+
+    return null;
+  };
+
+  if (isResearchGateUrl(url)) {
+    return enqueueResearchGate(run);
   }
 
-  return null;
+  return run();
 }
 
 function isResearchGateUrl(url: string): boolean {
@@ -186,9 +239,10 @@ async function fetchPublicationHtml(url: string): Promise<{ html: string; finalU
 
   if (isResearchGateUrl(normalized)) {
     const scraped = await fetchHtmlWithScraper(normalized);
-    if (scraped?.html) {
+    if (scraped?.html && hasPreviewMetadata(scraped.html)) {
       return scraped;
     }
+    return null;
   }
 
   const nodeResult = await fetchHtmlWithNode(normalized);
@@ -198,20 +252,26 @@ async function fetchPublicationHtml(url: string): Promise<{ html: string; finalU
 
   logger.info(`Using scraper fallback for link preview: ${normalized}`);
   const scraped = await fetchHtmlWithScraper(normalized);
-  if (scraped?.html) {
+  if (scraped?.html && hasPreviewMetadata(scraped.html)) {
     return scraped;
   }
 
-  return nodeResult;
+  return null;
 }
 
-export async function fetchLinkPreview(url: string): Promise<LinkPreview> {
+async function fetchLinkPreviewInner(url: string): Promise<LinkPreview> {
   const normalized = normalizePreviewUrl(url);
   if (!normalized) return {};
+
+  if (isInPreviewCooldown(normalized)) {
+    logger.info(`Skipping link preview (cooldown): ${normalized}`);
+    return {};
+  }
 
   try {
     const result = await fetchPublicationHtml(normalized);
     if (!result?.html) {
+      markPreviewFailure(normalized);
       logger.warn(`Link preview fetch failed: ${normalized}`);
       return {};
     }
@@ -219,14 +279,33 @@ export async function fetchLinkPreview(url: string): Promise<LinkPreview> {
     const preview = parseHtmlPreview(result.html, result.finalUrl);
 
     if (preview.imageUrl || preview.description) {
+      clearPreviewFailure(normalized);
       return preview;
     }
 
+    markPreviewFailure(normalized);
     logger.warn(`Link preview had no usable metadata: ${normalized}`);
     return preview;
   } catch (error) {
+    markPreviewFailure(normalized);
     logger.warn(`Link preview error for ${normalized}`, error);
     return {};
+  }
+}
+
+export async function fetchLinkPreview(url: string): Promise<LinkPreview> {
+  const normalized = normalizePreviewUrl(url);
+  if (!normalized) return {};
+
+  const pending = inFlightPreviews.get(normalized);
+  if (pending) return pending;
+
+  const work = fetchLinkPreviewInner(url);
+  inFlightPreviews.set(normalized, work);
+  try {
+    return await work;
+  } finally {
+    inFlightPreviews.delete(normalized);
   }
 }
 
@@ -245,41 +324,49 @@ function imageReferer(url: string): string {
 async function fetchRemoteImageWithScraper(
   url: string
 ): Promise<{ buffer: Buffer; contentType: string } | null> {
-  try {
-    const response = await gotScraping({
-      url,
-      timeout: { request: 20000 },
-      headerGeneratorOptions: {
-        browsers: [{ name: 'chrome', minVersion: 120, maxVersion: 124 }],
-        devices: ['desktop'],
-        operatingSystems: ['windows'],
-        locales: ['en-US'],
-      },
-      headers: {
-        Accept: 'image/avif,image/webp,image/apng,image/*,*/*;q=0.8',
-        Referer: imageReferer(url),
-      },
-      responseType: 'buffer',
-    });
+  const run = async (): Promise<{ buffer: Buffer; contentType: string } | null> => {
+    try {
+      const response = await gotScraping({
+        url,
+        timeout: { request: 25000 },
+        headerGeneratorOptions: {
+          browsers: [{ name: 'chrome', minVersion: 120, maxVersion: 124 }],
+          devices: ['desktop'],
+          operatingSystems: ['windows'],
+          locales: ['en-US'],
+        },
+        headers: {
+          Accept: 'image/avif,image/webp,image/apng,image/*,*/*;q=0.8',
+          Referer: imageReferer(url),
+        },
+        responseType: 'buffer',
+      });
 
-    if (response.statusCode < 200 || response.statusCode >= 300) {
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        return null;
+      }
+
+      const contentType =
+        (typeof response.headers['content-type'] === 'string'
+          ? response.headers['content-type']
+          : undefined) || 'image/jpeg';
+
+      if (!contentType.startsWith('image/')) {
+        return null;
+      }
+
+      return { buffer: response.body, contentType };
+    } catch (error) {
+      logger.warn(`Scraper image fetch failed for ${url}`, error);
       return null;
     }
+  };
 
-    const contentType =
-      (typeof response.headers['content-type'] === 'string'
-        ? response.headers['content-type']
-        : undefined) || 'image/jpeg';
-
-    if (!contentType.startsWith('image/')) {
-      return null;
-    }
-
-    return { buffer: response.body, contentType };
-  } catch (error) {
-    logger.warn(`Scraper image fetch failed for ${url}`, error);
-    return null;
+  if (isResearchGateUrl(url) || url.includes('rgstatic.net')) {
+    return enqueueResearchGate(run);
   }
+
+  return run();
 }
 
 export async function fetchRemoteImage(
@@ -354,6 +441,24 @@ export async function resolveResearchLinkPreview(publicationUrl?: string | null)
     };
   }
 
+  const normalized = normalizePreviewUrl(publicationUrl);
+  const pending = inFlightResolves.get(normalized);
+  if (pending) return pending;
+
+  const work = resolveResearchLinkPreviewInner(publicationUrl);
+  inFlightResolves.set(normalized, work);
+  try {
+    return await work;
+  } finally {
+    inFlightResolves.delete(normalized);
+  }
+}
+
+async function resolveResearchLinkPreviewInner(publicationUrl: string): Promise<{
+  previewImageUrl: string | null;
+  previewDescription: string | null;
+  publicationSource: string | null;
+}> {
   const preview = await fetchLinkPreview(publicationUrl);
   const previewImageUrl = preview.imageUrl
     ? await cachePreviewImageUrl(preview.imageUrl)
