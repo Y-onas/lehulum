@@ -42,10 +42,8 @@ const EXTRA_IMAGE_MIME_TYPES = new Set([
   'image/bmp',
 ]);
 
-/**
- * Explicit extensions plus */* so Windows can pick HEIC via "All files".
- * Validation still runs in isAllowedImageFile().
- */
+// Explicit extensions plus "all files" wildcard so Windows can pick HEIC.
+// Validation still runs in isAllowedImageFile().
 export const IMAGE_UPLOAD_ACCEPT = [
   ...SUPPORTED_IMAGE_EXTENSIONS.map((ext) => `.${ext}`),
   '*/*',
