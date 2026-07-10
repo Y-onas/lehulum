@@ -8,6 +8,7 @@ import ErrorMessage from '@/components/admin/shared/ErrorMessage';
 import EmptyState from '@/components/admin/shared/EmptyState';
 import { useAdminAPI } from '@/lib/api-client';
 import { useConfirm } from '@/components/admin/shared/ConfirmProvider';
+import { IMAGE_UPLOAD_ACCEPT, IMAGE_UPLOAD_LABEL, isAllowedImageFile } from '@/lib/imageUpload';
 
 interface MediaAsset {
   id: string;
@@ -81,8 +82,8 @@ export default function MediaLibrary() {
     const file = event.target.files?.[0];
     if (!file) return;
 
-    if (!file.type.startsWith('image/')) {
-      toast.error('Please select an image file');
+    if (!isAllowedImageFile(file)) {
+      toast.error(`Please select an image file (${IMAGE_UPLOAD_LABEL})`);
       return;
     }
 
@@ -160,7 +161,7 @@ export default function MediaLibrary() {
         subtitle="Central media asset management"
         action={
           <>
-            <input ref={fileInputRef} type="file" accept="image/*" onChange={handleUpload} className="hidden" />
+            <input ref={fileInputRef} type="file" accept={IMAGE_UPLOAD_ACCEPT} onChange={handleUpload} className="hidden" />
             <button
               onClick={() => fileInputRef.current?.click()}
               disabled={uploading}

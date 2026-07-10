@@ -4,6 +4,7 @@ import { useAuth } from '@clerk/clerk-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { IMAGE_WIDTHS, optimizeImageSrc } from '@/lib/image';
+import { IMAGE_UPLOAD_ACCEPT, IMAGE_UPLOAD_LABEL, isAllowedImageFile } from '@/lib/imageUpload';
 
 interface ImageUploaderProps {
   value?: string;
@@ -220,8 +221,8 @@ export default function ImageUploader({ value, onChange, label, currentImageUrl,
   const uploadImage = async (file?: File | null) => {
     if (!file) return;
 
-    if (!file.type.startsWith('image/')) {
-      toast.error('Please select an image file');
+    if (!isAllowedImageFile(file)) {
+      toast.error(`Please select an image file (${IMAGE_UPLOAD_LABEL})`);
       return;
     }
 
@@ -298,7 +299,7 @@ export default function ImageUploader({ value, onChange, label, currentImageUrl,
   };
 
   const handlePaste = async (e: React.ClipboardEvent<HTMLDivElement>) => {
-    const file = Array.from(e.clipboardData.files || []).find((f) => f.type.startsWith('image/'));
+    const file = Array.from(e.clipboardData.files || []).find((f) => isAllowedImageFile(f));
     if (!file) return;
     e.preventDefault();
     await uploadImage(file);
@@ -333,7 +334,7 @@ export default function ImageUploader({ value, onChange, label, currentImageUrl,
       <input
         ref={fileInputRef}
         type="file"
-        accept="image/*"
+        accept={IMAGE_UPLOAD_ACCEPT}
         onChange={handleFileSelect}
         disabled={uploading}
         className="hidden"
@@ -420,7 +421,7 @@ export default function ImageUploader({ value, onChange, label, currentImageUrl,
                 <Upload size={32} className="mb-2 text-gray-400" />
                 <p className="text-sm font-medium text-gray-700">Upload image</p>
                 <p className="mt-1 text-xs text-gray-500">Click, drag/drop, or paste image</p>
-                <p className="mt-1 text-[11px] text-gray-400">PNG, JPG up to 10MB</p>
+                <p className="mt-1 text-[11px] text-gray-400">{IMAGE_UPLOAD_LABEL} up to 10MB</p>
               </>
             )}
           </div>

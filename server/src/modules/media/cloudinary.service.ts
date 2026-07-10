@@ -23,7 +23,22 @@ export interface CloudinaryUploadResult {
 /** Resize + compress on upload so phone photos are not stored/served at full resolution. */
 const UPLOAD_OPTIONS = {
   resource_type: 'image' as const,
-  allowed_formats: ['jpg', 'jpeg', 'png', 'webp', 'gif'] as const,
+  allowed_formats: [
+    'jpg',
+    'jpeg',
+    'jfif',
+    'png',
+    'webp',
+    'gif',
+    'avif',
+    'bmp',
+    'tif',
+    'tiff',
+    'svg',
+    'ico',
+    'heic',
+    'heif',
+  ] as const,
   quality: 'auto:good',
   fetch_format: 'auto',
   transformation: [{ width: 2400, height: 2400, crop: 'limit' }],
