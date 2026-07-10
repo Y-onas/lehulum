@@ -67,7 +67,7 @@ export const DEFAULT_PARTNERS: Partner[] = [
 ];
 
 const HERO_IMAGE = '/images/hero image second choice.png';
-const ABOUT_IMAGE = '/images/hero_about_new.png';
+const ABOUT_IMAGE = '/images/hero_about_new.webp';
 const CTA_IMAGE = '/images/cta-left.jpg';
 
 function formatStat(value: number): string {

@@ -10,7 +10,7 @@ export const DEFAULT_ABOUT_PAGE_CONFIG: AboutPageConfig = {
   storyHeading: 'Specialized Care Where Access Is Limited',
   aboutBody:
     'Lehulum Pan-African Health Support brings ear, nose, and throat specialist care to African communities where the nearest ENT doctor may be hours — or days — away. Through mobile clinics, screening missions, and surgical camps, we bridge the gap between need and care.',
-  aboutImage: '/images/hero_about_new.png',
+  aboutImage: '/images/hero_about_new.webp',
   impactSectionTitle: 'Impact at a glance',
   valuesSectionLabel: 'Our Values',
   valuesHeading: 'What guides our work',

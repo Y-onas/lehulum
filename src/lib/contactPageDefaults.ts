@@ -1,7 +1,7 @@
 import type { ContactPageConfig } from '@/types/content';
 
 export const DEFAULT_CONTACT_PAGE_CONFIG: ContactPageConfig = {
-  heroImage: '/images/about-clinic.png',
+  heroImage: '/images/about-clinic.webp',
   heroTitle: '',
   heroHighlight: '',
   sectionLabel: 'Contact Us',

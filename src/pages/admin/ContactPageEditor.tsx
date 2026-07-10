@@ -221,10 +221,10 @@ export default function ContactPageEditor() {
             <div>
               <FieldLabel hint="Background image on the contact hero">Hero image</FieldLabel>
               <ImageUploader
-                value=""
                 label="Hero image"
                 currentImageUrl={form.contactPage.heroImage}
                 onChange={(_id, url) => updateContactPage({ heroImage: url })}
+                folder="site"
               />
             </div>
             <div>

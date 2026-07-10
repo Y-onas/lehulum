@@ -3,6 +3,7 @@ import { ArrowRight, Eye, Target } from 'lucide-react';
 import { PageContainer } from '@/components/shared/PageHero';
 import AnimatedImpactNumber from '@/components/shared/AnimatedImpactNumber';
 import { resolveAboutPageFromInput } from '@/lib/aboutPageDefaults';
+import { optimizeImageSrc } from '@/lib/image';
 import type { AboutPageConfig } from '@/types/content';
 
 export type AboutPageViewSettings = {
@@ -41,6 +42,8 @@ export default function AboutPageView({
   preview = false,
 }: AboutPageViewProps) {
   const about = resolveAboutPageFromInput({ orgName, motto, tagline, aboutPage });
+  const storyImageSrc = optimizeImageSrc(about.aboutImage, { width: 1200 });
+  const heroImageSrc = optimizeImageSrc(about.aboutImage, { width: 1920 });
 
   const body = (
     <>
@@ -146,7 +149,7 @@ export default function AboutPageView({
           {about.aboutImage && (
             <div className="rounded-2xl overflow-hidden shadow-lg">
               <img
-                src={about.aboutImage}
+                src={storyImageSrc}
                 alt=""
                 className={
                   preview
@@ -236,7 +239,7 @@ export default function AboutPageView({
       >
         {about.aboutImage && (
           <img
-            src={about.aboutImage}
+            src={heroImageSrc}
             alt=""
             className="absolute inset-0 h-full w-full object-cover object-center opacity-55"
           />

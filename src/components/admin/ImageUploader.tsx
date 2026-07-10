@@ -31,15 +31,30 @@ export default function ImageUploader({ value, onChange, label, currentImageUrl,
   const restoreCursorRef = useRef<(() => void) | null>(null);
 
   useEffect(() => {
-    if (
-      localPreviewUrl &&
-      localPreviewRemoteUrl &&
-      (!currentImageUrl || currentImageUrl === localPreviewRemoteUrl)
-    ) {
+    if (uploading) return;
+
+    // Parent reset the image (e.g. discard draft) while a local preview is pending.
+    if (localPreviewRemoteUrl && currentImageUrl !== localPreviewRemoteUrl) {
+      if (localPreviewUrl) URL.revokeObjectURL(localPreviewUrl);
+      setLocalPreviewUrl(null);
+      setLocalPreviewRemoteUrl(null);
+      setPreview(currentImageUrl || null);
       return;
     }
+
+    // Keep the blob preview until the parent form state catches up with the upload.
+    if (localPreviewUrl) {
+      if (localPreviewRemoteUrl && currentImageUrl === localPreviewRemoteUrl) {
+        URL.revokeObjectURL(localPreviewUrl);
+        setLocalPreviewUrl(null);
+        setLocalPreviewRemoteUrl(null);
+        setPreview(currentImageUrl);
+      }
+      return;
+    }
+
     setPreview(currentImageUrl || null);
-  }, [currentImageUrl, localPreviewRemoteUrl, localPreviewUrl]);
+  }, [currentImageUrl, localPreviewRemoteUrl, localPreviewUrl, uploading]);
 
   useEffect(() => {
     return () => {
