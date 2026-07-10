@@ -175,7 +175,7 @@ export default function MediaLibrary() {
     <div className="p-4 lg:p-6 max-w-6xl">
       <PageHeader
         title="Media Library"
-        subtitle={`Upload images: ${IMAGE_UPLOAD_LABEL}. HEIC iPhone photos are converted automatically. If HEIC is hidden, choose “All files” in the picker.`}
+        subtitle={`Upload images: ${IMAGE_UPLOAD_LABEL}. iPhone HEIC photos are converted to JPG in your browser before upload. If HEIC is hidden, choose “All files”.`}
         action={
           <>
             <input ref={fileInputRef} type="file" accept={IMAGE_UPLOAD_ACCEPT} onChange={handleUpload} className="hidden" />

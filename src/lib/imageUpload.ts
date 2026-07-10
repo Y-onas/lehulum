@@ -1,5 +1,3 @@
-import heic2any from 'heic2any';
-
 /** Extensions Cloudinary accepts and we allow in admin uploads. */
 export const SUPPORTED_IMAGE_EXTENSIONS = [
   'jpg',
@@ -28,7 +26,7 @@ const IMAGE_EXTENSION = new RegExp(
   'i',
 );
 
-/** MIME types some OS/browsers use instead of image/* (especially on Windows). */
+/** MIME types some OS/browsers use instead of standard image types (especially on Windows). */
 const EXTRA_IMAGE_MIME_TYPES = new Set([
   'image/heic',
   'image/heif',
@@ -73,11 +71,12 @@ export function getImageUploadRejectReason(file: File): string | null {
   return `"${file.name}" (${mime}) is not supported. Allowed: ${IMAGE_UPLOAD_LABEL}.`;
 }
 
-/** Convert iPhone HEIC/HEIF to JPEG before upload (works even when Windows mis-detects the MIME). */
+/** Convert iPhone HEIC/HEIF to JPEG in the browser before upload (storage-agnostic). */
 export async function prepareImageForUpload(file: File): Promise<File> {
   if (!isHeicFile(file)) return file;
 
   try {
+    const { default: heic2any } = await import('heic2any');
     const converted = await heic2any({
       blob: file,
       toType: 'image/jpeg',

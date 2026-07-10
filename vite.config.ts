@@ -18,7 +18,12 @@ export default defineConfig({
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "./src"),
+      // heic2any is CJS-only; point bundler at the built dist file.
+      heic2any: path.resolve(__dirname, "node_modules/heic2any/dist/heic2any.js"),
     },
+  },
+  optimizeDeps: {
+    include: ["heic2any"],
   },
   css: {
     transformer: 'postcss',

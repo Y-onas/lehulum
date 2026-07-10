@@ -42,7 +42,7 @@ export async function uploadImage(
       (error, result) => {
         if (error) return reject(error);
         resolve(result as CloudinaryUploadResult);
-      }
+      },
     );
 
     uploadStream.end(fileBuffer);
