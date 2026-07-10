@@ -49,6 +49,33 @@ export async function uploadImage(
   });
 }
 
+/** Fetch a remote image URL via Cloudinary (works when the app server is blocked). */
+export async function uploadImageFromUrl(
+  remoteUrl: string,
+  folder: string = 'research-previews',
+): Promise<string | null> {
+  try {
+    const result = await new Promise<CloudinaryUploadResult>((resolve, reject) => {
+      cloudinary.uploader.upload(
+        remoteUrl,
+        {
+          folder,
+          resource_type: 'image',
+          quality: 'auto:good',
+          fetch_format: 'auto',
+        },
+        (error, uploadResult) => {
+          if (error) reject(error);
+          else resolve(uploadResult as CloudinaryUploadResult);
+        },
+      );
+    });
+    return result.secure_url || null;
+  } catch {
+    return null;
+  }
+}
+
 export async function deleteImage(publicId: string): Promise<void> {
   await cloudinary.uploader.destroy(publicId);
 }

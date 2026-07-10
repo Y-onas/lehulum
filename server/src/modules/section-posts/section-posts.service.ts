@@ -12,7 +12,7 @@ import {
   inferPublicationSource,
   syncResearchTeamMembers,
 } from './research-team.service.js';
-import { resolveResearchLinkPreview, normalizePreviewUrl } from '../link-preview/link-preview.service.js';
+import { resolveResearchLinkPreview, normalizePreviewUrl, cachePreviewImageUrl } from '../link-preview/link-preview.service.js';
 
 export type SectionPostTable = 'tele_health_posts' | 'research_posts';
 
@@ -91,6 +91,30 @@ function buildSelectSql(table: SectionPostTable) {
   `;
 }
 
+async function hydrateResearchPreviewImages<T extends { id: string; previewImageUrl?: string | null }>(
+  items: T[]
+): Promise<T[]> {
+  return Promise.all(
+    items.map(async (item) => {
+      const current = item.previewImageUrl;
+      if (!current || current.includes('res.cloudinary.com')) {
+        return item;
+      }
+
+      const cached = await cachePreviewImageUrl(current);
+      if (cached && cached !== current) {
+        await query('UPDATE research_posts SET preview_image_url = $1 WHERE id = $2', [
+          cached,
+          item.id,
+        ]);
+        return { ...item, previewImageUrl: cached };
+      }
+
+      return item;
+    })
+  );
+}
+
 export function createSectionPostsService(table: SectionPostTable) {
   const meta = TABLE_META[table];
 
@@ -150,10 +174,14 @@ export function createSectionPostsService(table: SectionPostTable) {
     );
 
     const mappedItems = rows.map((row) => mapRow(table, row));
-    const items =
+    let items =
       table === 'research_posts'
         ? await attachTeamMembersToResearchPosts(mappedItems)
         : mappedItems;
+
+    if (table === 'research_posts') {
+      items = await hydrateResearchPreviewImages(items);
+    }
 
     return {
       items,
@@ -180,8 +208,9 @@ export function createSectionPostsService(table: SectionPostTable) {
     const mapped = mapRow(table, row);
     if (table === 'research_posts') {
       const teamMembers = await getTeamMembersForResearchPost(mapped.id);
+      const [hydrated] = await hydrateResearchPreviewImages([mapped]);
       return {
-        ...mapped,
+        ...hydrated,
         teamMembers,
         teamMemberIds: teamMembers.map((member) => member.id),
       };

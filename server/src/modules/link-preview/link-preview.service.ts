@@ -1,6 +1,7 @@
 import { execFile } from 'child_process';
 import { promisify } from 'util';
 import { logger } from '../../config/logger.js';
+import { uploadImageFromUrl } from '../media/cloudinary.service.js';
 
 const execFileAsync = promisify(execFile);
 
@@ -258,7 +259,38 @@ export async function fetchRemoteImage(
     logger.warn(`Image curl fallback failed for ${url}`, error);
   }
 
+  const cloudinaryUrl = await uploadImageFromUrl(url);
+  if (cloudinaryUrl) {
+    try {
+      const response = await fetch(cloudinaryUrl);
+      if (response.ok) {
+        const contentType = response.headers.get('content-type') || 'image/jpeg';
+        const buffer = Buffer.from(await response.arrayBuffer());
+        return { buffer, contentType };
+      }
+    } catch (error) {
+      logger.warn(`Cloudinary image fetch failed for ${cloudinaryUrl}`, error);
+    }
+  }
+
   return null;
+}
+
+export function isCachedPreviewImage(url?: string | null): boolean {
+  return Boolean(url && url.includes('res.cloudinary.com'));
+}
+
+export async function cachePreviewImageUrl(imageUrl?: string | null): Promise<string | null> {
+  if (!imageUrl?.trim()) return null;
+  if (isCachedPreviewImage(imageUrl)) return imageUrl;
+
+  const cached = await uploadImageFromUrl(imageUrl.trim());
+  if (cached) {
+    logger.info(`Cached research preview image to Cloudinary`);
+    return cached;
+  }
+
+  return imageUrl;
 }
 
 export async function resolveResearchLinkPreview(publicationUrl?: string | null): Promise<{
@@ -275,9 +307,12 @@ export async function resolveResearchLinkPreview(publicationUrl?: string | null)
   }
 
   const preview = await fetchLinkPreview(publicationUrl);
+  const previewImageUrl = preview.imageUrl
+    ? await cachePreviewImageUrl(preview.imageUrl)
+    : null;
 
   return {
-    previewImageUrl: preview.imageUrl || null,
+    previewImageUrl,
     previewDescription: preview.description || null,
     publicationSource: preview.siteName || null,
   };
