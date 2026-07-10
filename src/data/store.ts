@@ -18,10 +18,10 @@ import { emptyCMSData } from './emptyCMSData';
 import { mapSectionPost } from '@/lib/sectionPostMapper';
 import { mergeAboutPageConfig } from '@/lib/aboutPageDefaults';
 import { mergeContactPageConfig } from '@/lib/contactPageDefaults';
-import { CONSULTATIONS_COMPLETED_IMAGE } from '@/lib/homepageDefaults';
+import { CONSULTATIONS_COMPLETED_IMAGE, PATIENTS_SCREENED_IMAGE } from '@/lib/homepageDefaults';
 
 const STORAGE_KEY = 'lehulum_cms_data';
-const STORAGE_VERSION = '3.6'; // Consultations Completed image replaces impact-3
+const STORAGE_VERSION = '3.7'; // Patients Screened image replaces impact-1
 const VERSION_KEY = 'lehulum_cms_version';
 const API_BASE = import.meta.env.VITE_API_URL || '/api';
 
@@ -31,12 +31,11 @@ function clone<T>(v: T): T {
   return JSON.parse(JSON.stringify(v));
 }
 
-/** Replace legacy impact-3 paths cached in localStorage or CMS data. */
+/** Replace legacy impact image paths cached in localStorage or CMS data. */
 function migrateLegacyImagePaths<T>(value: T): T {
-  const json = JSON.stringify(value).replace(
-    /\/images\/impact-3\.(jpg|jpeg|png|webp)/gi,
-    CONSULTATIONS_COMPLETED_IMAGE,
-  );
+  const json = JSON.stringify(value)
+    .replace(/\/images\/impact-3\.(jpg|jpeg|png|webp)/gi, CONSULTATIONS_COMPLETED_IMAGE)
+    .replace(/\/images\/impact-1\.(jpg|jpeg|png|webp)/gi, PATIENTS_SCREENED_IMAGE);
   return JSON.parse(json) as T;
 }
 

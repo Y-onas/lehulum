@@ -1,6 +1,7 @@
 import { resolveCmsImageFromSources } from '@/lib/cmsImage';
 import type { Article, FaqItem, HomepageConfig, ImpactStat, Partner, SiteSettings, Work } from '@/types/content';
 
+export const PATIENTS_SCREENED_IMAGE = '/images/Patients Screened.jpg';
 export const CONSULTATIONS_COMPLETED_IMAGE = '/images/Consultations Completed.jpg';
 
 export const DEFAULT_IMPACT_STATS: ImpactStat[] = [
@@ -9,7 +10,7 @@ export const DEFAULT_IMPACT_STATS: ImpactStat[] = [
     number: '2,400+',
     label: 'Patients Screened',
     description: 'Across mobile clinics and screening missions.',
-    image: '/images/impact-1.jpg',
+    image: PATIENTS_SCREENED_IMAGE,
   },
   {
     id: 'default-s2',
@@ -157,7 +158,7 @@ export function buildImpactStatsFromContent(works: Work[], articles: Article[]):
       number: formatStat(patientsScreened),
       label: 'Patients Screened',
       description: 'Across mobile clinics and screening missions.',
-      image: '/images/impact-1.jpg',
+      image: PATIENTS_SCREENED_IMAGE,
     });
   }
 

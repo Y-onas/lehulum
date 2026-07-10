@@ -1,5 +1,5 @@
 import type { CMSData } from '@/types/content';
-import { CONSULTATIONS_COMPLETED_IMAGE } from '@/lib/homepageDefaults';
+import { CONSULTATIONS_COMPLETED_IMAGE, PATIENTS_SCREENED_IMAGE } from '@/lib/homepageDefaults';
 
 const now = new Date().toISOString();
 const ts = (d: string) => new Date(d).toISOString();
@@ -152,7 +152,7 @@ export const seedData: CMSData = {
       town: 'Hawassa', region: 'Sidama', dateStarted: '2025-02-10', dateCompleted: '2025-02-14',
       projectType: 'Screening', summary: 'Five-day hearing screening mission reaching 280 patients in Hawassa.',
       description: 'Our team set up a temporary screening center at a community health post, providing audiometry, ENT consultations, and referral letters for advanced cases.',
-      heroImage: '/images/prog-1.jpg', gallery: ['/images/story-hearing-test.jpg', '/images/story_hearing_test_new.png', '/images/impact-1.jpg'],
+      heroImage: '/images/prog-1.jpg', gallery: ['/images/story-hearing-test.jpg', '/images/story_hearing_test_new.png', PATIENTS_SCREENED_IMAGE],
       servicesProvided: ['Audiometry', 'ENT consultation', 'Referral coordination', 'Health education'],
       patientsScreened: 280, consultationsCompleted: 95, referralsMade: 34, proceduresSupported: 12,
       partners: ['Hawassa University Hospital', 'Sidama Health Bureau'],
@@ -191,7 +191,7 @@ export const seedData: CMSData = {
       town: 'Wolkite', region: 'Gurage', dateStarted: '2024-10-20', dateCompleted: '2024-10-25',
       projectType: 'Mixed Clinic', summary: 'Five-day ENT camp providing consultations, transport support, and referrals in Wolkite.',
       description: 'Partnering with Wolkite General Hospital, our team provided consultations for patients who faced transport barriers to Addis Ababa specialist clinics.',
-      heroImage: '/images/prog-1.jpg', gallery: ['/images/impact-1.jpg', '/images/blog-1.jpg'],
+      heroImage: '/images/prog-1.jpg', gallery: [PATIENTS_SCREENED_IMAGE, '/images/blog-1.jpg'],
       servicesProvided: ['ENT consultation', 'Transport stipends', 'Referral letters', 'Medicine distribution'],
       patientsScreened: 142, consultationsCompleted: 142, referralsMade: 38, proceduresSupported: 0,
       partners: ['Wolkite General Hospital', 'Gurage Zone Health Bureau'],
@@ -499,7 +499,7 @@ export const seedData: CMSData = {
     aboutBody: 'Lehulum Pan-African Health Support brings ear, nose, and throat specialist care to African communities where the nearest ENT doctor may be hours — or days — away. Through mobile clinics, screening missions, and surgical camps, we bridge the gap between need and care.',
     aboutImage: '/images/hero_about_new.png',
     impactStats: [
-      { id: 's1', number: '2,400+', label: 'Patients Screened', description: 'Across mobile clinics and screening missions.', image: '/images/impact-1.jpg' },
+      { id: 's1', number: '2,400+', label: 'Patients Screened', description: 'Across mobile clinics and screening missions.', image: PATIENTS_SCREENED_IMAGE },
       { id: 's2', number: '25+', label: 'Towns Reached', description: 'Communities across Africa served.', image: '/images/impact-2.jpg' },
       { id: 's3', number: '680+', label: 'Consultations Completed', description: 'Specialist ENT consultations delivered.', image: CONSULTATIONS_COMPLETED_IMAGE },
     ],
