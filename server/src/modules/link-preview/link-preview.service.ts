@@ -129,38 +129,80 @@ async function fetchHtmlWithNode(url: string): Promise<{ html: string; finalUrl:
   }
 }
 
-async function fetchHtmlWithScraper(url: string): Promise<{ html: string; finalUrl: string } | null> {
+function hasPreviewMetadata(html: string): boolean {
+  return /property=["']og:image["']|name=["']twitter:image["']/i.test(html);
+}
+
+async function fetchHtmlWithScraper(url: string, attempts = 3): Promise<{ html: string; finalUrl: string } | null> {
+  for (let attempt = 1; attempt <= attempts; attempt += 1) {
+    try {
+      const response = await gotScraping({
+        url,
+        timeout: { request: 20000 },
+        headerGeneratorOptions: {
+          browsers: [{ name: 'chrome', minVersion: 120, maxVersion: 124 }],
+          devices: ['desktop'],
+          operatingSystems: ['windows'],
+          locales: ['en-US'],
+        },
+        headers: {
+          Accept: BROWSER_HEADERS.Accept,
+          'Accept-Language': BROWSER_HEADERS['Accept-Language'],
+        },
+        responseType: 'text',
+      });
+
+      const html = response.body;
+      if (!html?.trim()) continue;
+
+      const result = { html, finalUrl: response.url || url };
+      if (hasPreviewMetadata(html) || attempt === attempts) {
+        return result;
+      }
+
+      logger.info(`Scraper retry ${attempt}/${attempts} for link preview: ${url}`);
+      await new Promise((resolve) => setTimeout(resolve, 600 * attempt));
+    } catch (error) {
+      logger.warn(`Scraper attempt ${attempt} failed for ${url}`, error);
+      if (attempt === attempts) return null;
+      await new Promise((resolve) => setTimeout(resolve, 600 * attempt));
+    }
+  }
+
+  return null;
+}
+
+function isResearchGateUrl(url: string): boolean {
   try {
-    const response = await gotScraping({
-      url,
-      timeout: { request: 20000 },
-      headers: {
-        Accept: BROWSER_HEADERS.Accept,
-        'Accept-Language': BROWSER_HEADERS['Accept-Language'],
-      },
-      responseType: 'text',
-    });
-
-    const html = response.body;
-    if (!html?.trim()) return null;
-
-    return { html, finalUrl: response.url || url };
-  } catch (error) {
-    logger.warn(`Scraper fallback failed for ${url}`, error);
-    return null;
+    const { hostname } = new URL(url);
+    return hostname.includes('researchgate.net');
+  } catch {
+    return url.includes('researchgate.net');
   }
 }
 
 async function fetchPublicationHtml(url: string): Promise<{ html: string; finalUrl: string } | null> {
   const normalized = normalizePreviewUrl(url);
 
+  if (isResearchGateUrl(normalized)) {
+    const scraped = await fetchHtmlWithScraper(normalized);
+    if (scraped?.html) {
+      return scraped;
+    }
+  }
+
   const nodeResult = await fetchHtmlWithNode(normalized);
-  if (nodeResult?.html) {
+  if (nodeResult?.html && hasPreviewMetadata(nodeResult.html)) {
     return nodeResult;
   }
 
   logger.info(`Using scraper fallback for link preview: ${normalized}`);
-  return fetchHtmlWithScraper(normalized);
+  const scraped = await fetchHtmlWithScraper(normalized);
+  if (scraped?.html) {
+    return scraped;
+  }
+
+  return nodeResult;
 }
 
 export async function fetchLinkPreview(url: string): Promise<LinkPreview> {
@@ -207,6 +249,12 @@ async function fetchRemoteImageWithScraper(
     const response = await gotScraping({
       url,
       timeout: { request: 20000 },
+      headerGeneratorOptions: {
+        browsers: [{ name: 'chrome', minVersion: 120, maxVersion: 124 }],
+        devices: ['desktop'],
+        operatingSystems: ['windows'],
+        locales: ['en-US'],
+      },
       headers: {
         Accept: 'image/avif,image/webp,image/apng,image/*,*/*;q=0.8',
         Referer: imageReferer(url),

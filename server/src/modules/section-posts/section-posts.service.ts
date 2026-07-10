@@ -91,13 +91,38 @@ function buildSelectSql(table: SectionPostTable) {
   `;
 }
 
-async function hydrateResearchPreviewImages<T extends { id: string; previewImageUrl?: string | null }>(
-  items: T[]
-): Promise<T[]> {
+async function hydrateResearchPreviewImages<
+  T extends { id: string; previewImageUrl?: string | null; publicationUrl?: string | null; previewDescription?: string | null },
+>(items: T[]): Promise<T[]> {
   return Promise.all(
     items.map(async (item) => {
       const current = item.previewImageUrl;
-      if (!current || current.includes('res.cloudinary.com')) {
+      if (current?.includes('res.cloudinary.com')) {
+        return item;
+      }
+
+      if (!current && item.publicationUrl) {
+        const resolved = await resolveResearchLinkPreview(item.publicationUrl);
+        if (!resolved.previewImageUrl) {
+          return item;
+        }
+
+        await query(
+          `UPDATE research_posts
+           SET preview_image_url = $1,
+               preview_description = COALESCE(preview_description, $2)
+           WHERE id = $3`,
+          [resolved.previewImageUrl, resolved.previewDescription, item.id]
+        );
+
+        return {
+          ...item,
+          previewImageUrl: resolved.previewImageUrl,
+          previewDescription: resolved.previewDescription ?? item.previewDescription,
+        };
+      }
+
+      if (!current) {
         return item;
       }
 
