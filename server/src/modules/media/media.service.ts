@@ -14,7 +14,11 @@ export async function createMediaAsset(
   }
 ) {
   // Upload to Cloudinary
-  const result = await uploadImage(file.buffer, metadata.folder || 'cms');
+  const result = await uploadImage(
+    file.buffer,
+    metadata.folder || 'cms',
+    file.originalname,
+  );
 
   // Save to database
   const id = `m-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;

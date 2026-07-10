@@ -8,7 +8,7 @@ import ErrorMessage from '@/components/admin/shared/ErrorMessage';
 import EmptyState from '@/components/admin/shared/EmptyState';
 import { useAdminAPI } from '@/lib/api-client';
 import { useConfirm } from '@/components/admin/shared/ConfirmProvider';
-import { IMAGE_UPLOAD_ACCEPT, IMAGE_UPLOAD_LABEL, isAllowedImageFile } from '@/lib/imageUpload';
+import { IMAGE_UPLOAD_ACCEPT, IMAGE_UPLOAD_LABEL, getImageUploadRejectReason, prepareImageForUpload } from '@/lib/imageUpload';
 
 interface MediaAsset {
   id: string;
@@ -82,8 +82,25 @@ export default function MediaLibrary() {
     const file = event.target.files?.[0];
     if (!file) return;
 
-    if (!isAllowedImageFile(file)) {
-      toast.error(`Please select an image file (${IMAGE_UPLOAD_LABEL})`);
+    const rejectReason = getImageUploadRejectReason(file);
+    if (rejectReason) {
+      toast.error(rejectReason);
+      event.target.value = '';
+      return;
+    }
+
+    if (file.size > 10 * 1024 * 1024) {
+      toast.error('Image must be less than 10MB');
+      event.target.value = '';
+      return;
+    }
+
+    let uploadFile = file;
+    try {
+      uploadFile = await prepareImageForUpload(file);
+    } catch (err: any) {
+      toast.error(err.message || 'Could not prepare image for upload');
+      event.target.value = '';
       return;
     }
 
@@ -91,9 +108,9 @@ export default function MediaLibrary() {
       setUploading(true);
       const token = await getToken();
       const formData = new FormData();
-      formData.append('file', file);
+      formData.append('file', uploadFile);
       formData.append('folder', 'media-library');
-      formData.append('altText', file.name);
+      formData.append('altText', uploadFile.name);
 
       const response = await fetch(`${import.meta.env.VITE_API_URL || '/api'}/media`, {
         method: 'POST',
@@ -158,7 +175,7 @@ export default function MediaLibrary() {
     <div className="p-4 lg:p-6 max-w-6xl">
       <PageHeader
         title="Media Library"
-        subtitle="Central media asset management"
+        subtitle={`Upload images: ${IMAGE_UPLOAD_LABEL}. HEIC iPhone photos are converted automatically. If HEIC is hidden, choose “All files” in the picker.`}
         action={
           <>
             <input ref={fileInputRef} type="file" accept={IMAGE_UPLOAD_ACCEPT} onChange={handleUpload} className="hidden" />

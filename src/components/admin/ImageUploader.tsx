@@ -4,7 +4,7 @@ import { useAuth } from '@clerk/clerk-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { IMAGE_WIDTHS, optimizeImageSrc } from '@/lib/image';
-import { IMAGE_UPLOAD_ACCEPT, IMAGE_UPLOAD_LABEL, isAllowedImageFile } from '@/lib/imageUpload';
+import { IMAGE_UPLOAD_ACCEPT, IMAGE_UPLOAD_LABEL, getImageUploadRejectReason, isAllowedImageFile, prepareImageForUpload } from '@/lib/imageUpload';
 
 interface ImageUploaderProps {
   value?: string;
@@ -221,8 +221,9 @@ export default function ImageUploader({ value, onChange, label, currentImageUrl,
   const uploadImage = async (file?: File | null) => {
     if (!file) return;
 
-    if (!isAllowedImageFile(file)) {
-      toast.error(`Please select an image file (${IMAGE_UPLOAD_LABEL})`);
+    const rejectReason = getImageUploadRejectReason(file);
+    if (rejectReason) {
+      toast.error(rejectReason);
       return;
     }
 
@@ -231,7 +232,15 @@ export default function ImageUploader({ value, onChange, label, currentImageUrl,
       return;
     }
 
-    const objectUrl = URL.createObjectURL(file);
+    let uploadFile = file;
+    try {
+      uploadFile = await prepareImageForUpload(file);
+    } catch (error: any) {
+      toast.error(error.message || 'Could not prepare image for upload');
+      return;
+    }
+
+    const objectUrl = URL.createObjectURL(uploadFile);
     if (localPreviewUrl) URL.revokeObjectURL(localPreviewUrl);
     setLocalPreviewUrl(objectUrl);
     setLocalPreviewRemoteUrl(null);
@@ -240,7 +249,7 @@ export default function ImageUploader({ value, onChange, label, currentImageUrl,
     try {
       setUploading(true);
       const formData = new FormData();
-      formData.append('file', file);
+      formData.append('file', uploadFile);
       formData.append('folder', folder);
       formData.append('altText', label);
 
@@ -422,6 +431,7 @@ export default function ImageUploader({ value, onChange, label, currentImageUrl,
                 <p className="text-sm font-medium text-gray-700">Upload image</p>
                 <p className="mt-1 text-xs text-gray-500">Click, drag/drop, or paste image</p>
                 <p className="mt-1 text-[11px] text-gray-400">{IMAGE_UPLOAD_LABEL} up to 10MB</p>
+                <p className="mt-1 text-[10px] text-gray-400">iPhone HEIC: use “All files” if not listed</p>
               </>
             )}
           </div>

@@ -1,3 +1,5 @@
+import heic2any from 'heic2any';
+
 /** Extensions Cloudinary accepts and we allow in admin uploads. */
 export const SUPPORTED_IMAGE_EXTENSIONS = [
   'jpg',
@@ -41,21 +43,55 @@ const EXTRA_IMAGE_MIME_TYPES = new Set([
 ]);
 
 /**
- * File-picker accept list.
- * `image/*` plus explicit extensions for formats Windows often omits from the Images filter.
+ * Explicit extensions plus */* so Windows can pick HEIC via "All files".
+ * Validation still runs in isAllowedImageFile().
  */
 export const IMAGE_UPLOAD_ACCEPT = [
-  'image/*',
   ...SUPPORTED_IMAGE_EXTENSIONS.map((ext) => `.${ext}`),
+  '*/*',
 ].join(',');
 
-/** True when the file is a supported image (incl. HEIC/AVIF and extension-only detection). */
+export function isHeicFile(file: File): boolean {
+  if (/\.heic$/i.test(file.name) || /\.heif$/i.test(file.name)) return true;
+  const mime = file.type.toLowerCase();
+  return mime.includes('heic') || mime.includes('heif');
+}
+
+/** True when the file is a supported image (extension checked first for Windows HEIC). */
 export function isAllowedImageFile(file: File): boolean {
+  if (IMAGE_EXTENSION.test(file.name)) return true;
+
   const mime = file.type.trim().toLowerCase();
-  if (mime) {
-    if (mime.startsWith('image/')) return true;
-    if (EXTRA_IMAGE_MIME_TYPES.has(mime)) return true;
+  if (!mime || mime === 'application/octet-stream') return false;
+  if (mime.startsWith('image/')) return true;
+  if (EXTRA_IMAGE_MIME_TYPES.has(mime)) return true;
+  if (mime.includes('heic') || mime.includes('heif')) return true;
+  return false;
+}
+
+export function getImageUploadRejectReason(file: File): string | null {
+  if (isAllowedImageFile(file)) return null;
+  const mime = file.type || 'unknown type';
+  return `"${file.name}" (${mime}) is not supported. Allowed: ${IMAGE_UPLOAD_LABEL}.`;
+}
+
+/** Convert iPhone HEIC/HEIF to JPEG before upload (works even when Windows mis-detects the MIME). */
+export async function prepareImageForUpload(file: File): Promise<File> {
+  if (!isHeicFile(file)) return file;
+
+  try {
+    const converted = await heic2any({
+      blob: file,
+      toType: 'image/jpeg',
+      quality: 0.9,
+    });
+    const jpegBlob = Array.isArray(converted) ? converted[0] : converted;
+    const jpegName = file.name.replace(/\.(heic|heif)$/i, '.jpg') || 'upload.jpg';
+    return new File([jpegBlob], jpegName, { type: 'image/jpeg' });
+  } catch (error) {
+    console.error('HEIC conversion failed:', error);
+    throw new Error(
+      'Could not read this HEIC photo. Try saving it as JPG on your phone, or pick "All files" in the file dialog.',
+    );
   }
-  // Windows often reports HEIC/others as "" or application/octet-stream.
-  return IMAGE_EXTENSION.test(file.name);
 }
