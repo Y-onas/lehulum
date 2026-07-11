@@ -153,6 +153,24 @@ async function fetchHtmlWithNode(url: string): Promise<{ html: string; finalUrl:
     });
 
     if (!response.ok) {
+      if (isResearchGateUrl(url)) {
+        const html = await response.text().catch(() => '');
+        if (html) {
+          logResearchGateHtmlDiagnostics(
+            buildResearchGateHtmlDiagnostics(html, url, {
+              finalUrl: response.url || url,
+              statusCode: response.status,
+            }),
+            `node fetch HTTP ${response.status}`
+          );
+        } else {
+          logger.warn(`ResearchGate node fetch failed [HTTP ${response.status}]`, {
+            requestUrl: url,
+            finalUrl: response.url || url,
+            statusCode: response.status,
+          });
+        }
+      }
       return null;
     }
 
@@ -162,6 +180,15 @@ async function fetchHtmlWithNode(url: string): Promise<{ html: string; finalUrl:
     }
 
     const html = await response.text();
+    if (isResearchGateUrl(url) && !hasPreviewMetadata(html)) {
+      logResearchGateHtmlDiagnostics(
+        buildResearchGateHtmlDiagnostics(html, url, {
+          finalUrl: response.url || url,
+          statusCode: response.status,
+        }),
+        'node fetch missing og:image'
+      );
+    }
     return { html, finalUrl: response.url || url };
   } catch {
     return null;
@@ -174,8 +201,121 @@ function hasPreviewMetadata(html: string): boolean {
   return /property=["']og:image["']|name=["']twitter:image["']/i.test(html);
 }
 
+type ResearchGatePageKind =
+  | 'publication'
+  | 'sign-in'
+  | 'bot-check'
+  | 'access-denied'
+  | 'empty'
+  | 'unknown';
+
+interface ResearchGateHtmlDiagnostics {
+  requestUrl: string;
+  finalUrl?: string;
+  statusCode?: number;
+  htmlLength: number;
+  pageTitle?: string;
+  pageKind: ResearchGatePageKind;
+  hasOgImage: boolean;
+  hasOgTitle: boolean;
+  hasOgDescription: boolean;
+  snippet: string;
+}
+
+function extractHtmlTitle(html: string): string | undefined {
+  const match = html.match(/<title[^>]*>([^<]+)<\/title>/i);
+  return match?.[1]?.replace(/\s+/g, ' ').trim().slice(0, 200);
+}
+
+function classifyResearchGateHtml(html: string): ResearchGatePageKind {
+  const lower = html.toLowerCase();
+
+  if (!html.trim()) return 'empty';
+
+  if (
+    /sign\s*in|log\s*in|login\.researchgate|please log in|create an account/i.test(html) &&
+    !hasPreviewMetadata(html)
+  ) {
+    return 'sign-in';
+  }
+
+  if (
+    /cloudflare|cf-browser-verification|cf-challenge|challenges\.cloudflare\.com|just a moment|attention required|cf-mitigated|enable javascript and cookies/i.test(
+      lower
+    )
+  ) {
+    return 'bot-check';
+  }
+
+  if (/access denied|403 forbidden|request blocked|you have been blocked/i.test(lower)) {
+    return 'access-denied';
+  }
+
+  if (hasPreviewMetadata(html)) {
+    return 'publication';
+  }
+
+  return 'unknown';
+}
+
+function buildResearchGateHtmlDiagnostics(
+  html: string,
+  requestUrl: string,
+  options: { finalUrl?: string; statusCode?: number } = {}
+): ResearchGateHtmlDiagnostics {
+  const normalized = html.replace(/\s+/g, ' ').trim();
+  const pageKind = classifyResearchGateHtml(html);
+
+  return {
+    requestUrl,
+    finalUrl: options.finalUrl,
+    statusCode: options.statusCode,
+    htmlLength: html.length,
+    pageTitle: extractHtmlTitle(html),
+    pageKind,
+    hasOgImage: Boolean(extractMetaContent(html, 'og:image') || extractMetaContent(html, 'twitter:image')),
+    hasOgTitle: Boolean(extractMetaContent(html, 'og:title') || extractMetaContent(html, 'twitter:title')),
+    hasOgDescription: Boolean(
+      extractMetaContent(html, 'og:description') ||
+        extractMetaContent(html, 'twitter:description') ||
+        extractMetaContent(html, 'description')
+    ),
+    snippet: normalized.slice(0, 280),
+  };
+}
+
+function logResearchGateHtmlDiagnostics(
+  diagnostics: ResearchGateHtmlDiagnostics,
+  context: string
+): void {
+  const payload = {
+    context,
+    requestUrl: diagnostics.requestUrl,
+    finalUrl: diagnostics.finalUrl,
+    statusCode: diagnostics.statusCode,
+    htmlLength: diagnostics.htmlLength,
+    pageTitle: diagnostics.pageTitle,
+    pageKind: diagnostics.pageKind,
+    hasOgImage: diagnostics.hasOgImage,
+    hasOgTitle: diagnostics.hasOgTitle,
+    hasOgDescription: diagnostics.hasOgDescription,
+    snippet: diagnostics.snippet,
+  };
+
+  if (diagnostics.pageKind === 'publication' && diagnostics.hasOgImage) {
+    logger.info(`ResearchGate HTML OK [${context}]`, payload);
+    return;
+  }
+
+  logger.warn(`ResearchGate HTML diagnostic [${context}]`, payload);
+}
+
 async function fetchHtmlWithScraper(url: string, attempts = 3): Promise<{ html: string; finalUrl: string } | null> {
   const run = async (): Promise<{ html: string; finalUrl: string } | null> => {
+    let lastHtml = '';
+    let lastFinalUrl = url;
+    let lastStatusCode: number | undefined;
+
     for (let attempt = 1; attempt <= attempts; attempt += 1) {
       try {
         const response = await gotScraping({
@@ -195,24 +335,55 @@ async function fetchHtmlWithScraper(url: string, attempts = 3): Promise<{ html: 
         });
 
         const html = response.body;
+        lastHtml = html || '';
+        lastFinalUrl = response.url || url;
+        lastStatusCode = response.statusCode;
+
         if (!html?.trim()) continue;
 
-        const result = { html, finalUrl: response.url || url };
+        const result = { html, finalUrl: lastFinalUrl };
         if (hasPreviewMetadata(html)) {
+          if (isResearchGateUrl(url)) {
+            logResearchGateHtmlDiagnostics(
+              buildResearchGateHtmlDiagnostics(html, url, {
+                finalUrl: lastFinalUrl,
+                statusCode: lastStatusCode,
+              }),
+              `scraper attempt ${attempt}/${attempts}`
+            );
+          }
           return result;
+        }
+
+        if (isResearchGateUrl(url)) {
+          logResearchGateHtmlDiagnostics(
+            buildResearchGateHtmlDiagnostics(html, url, {
+              finalUrl: lastFinalUrl,
+              statusCode: lastStatusCode,
+            }),
+            `scraper attempt ${attempt}/${attempts} missing og:image`
+          );
         }
 
         if (attempt < attempts) {
           logger.info(`Scraper retry ${attempt}/${attempts} for link preview: ${url}`);
           await sleep(2000 * attempt);
-        } else {
-          return null;
         }
       } catch (error) {
         logger.warn(`Scraper attempt ${attempt} failed for ${url}`, error);
-        if (attempt === attempts) return null;
+        if (attempt === attempts) break;
         await sleep(2000 * attempt);
       }
+    }
+
+    if (isResearchGateUrl(url) && lastHtml) {
+      logResearchGateHtmlDiagnostics(
+        buildResearchGateHtmlDiagnostics(lastHtml, url, {
+          finalUrl: lastFinalUrl,
+          statusCode: lastStatusCode,
+        }),
+        'scraper exhausted retries'
+      );
     }
 
     return null;
@@ -281,6 +452,13 @@ async function fetchLinkPreviewInner(url: string): Promise<LinkPreview> {
     if (preview.imageUrl || preview.description) {
       clearPreviewFailure(normalized);
       return preview;
+    }
+
+    if (isResearchGateUrl(normalized)) {
+      logResearchGateHtmlDiagnostics(
+        buildResearchGateHtmlDiagnostics(result.html, normalized, { finalUrl: result.finalUrl }),
+        'parsed HTML but no usable metadata'
+      );
     }
 
     markPreviewFailure(normalized);
