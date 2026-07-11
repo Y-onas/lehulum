@@ -9,23 +9,91 @@ export interface LinkPreview {
   siteName?: string;
 }
 
-const BROWSER_HEADERS: Record<string, string> = {
-  Accept:
-    'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8',
-  'Accept-Language': 'en-US,en;q=0.9',
-  'Cache-Control': 'no-cache',
-  Pragma: 'no-cache',
-  'Sec-Ch-Ua': '"Chromium";v="122", "Not(A:Brand";v="24", "Google Chrome";v="122"',
-  'Sec-Ch-Ua-Mobile': '?0',
-  'Sec-Ch-Ua-Platform': '"Windows"',
-  'Sec-Fetch-Dest': 'document',
-  'Sec-Fetch-Mode': 'navigate',
-  'Sec-Fetch-Site': 'none',
-  'Sec-Fetch-User': '?1',
-  'Upgrade-Insecure-Requests': '1',
-  'User-Agent':
-    'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36',
+const CHROME_USER_AGENT =
+  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
+
+const SCRAPER_HEADER_OPTIONS = {
+  browsers: [{ name: 'chrome' as const, minVersion: 131, maxVersion: 131 }],
+  devices: ['desktop' as const],
+  operatingSystems: ['windows' as const],
+  locales: ['en-US'],
 };
+
+function compactHeaders(headers: Record<string, string | undefined>): Record<string, string> {
+  return Object.fromEntries(
+    Object.entries(headers).filter((entry): entry is [string, string] => Boolean(entry[1]))
+  );
+}
+
+function isResearchGateUrl(url: string): boolean {
+  try {
+    const { hostname } = new URL(url);
+    return hostname.includes('researchgate.net') || hostname.includes('rgstatic.net');
+  } catch {
+    return url.includes('researchgate.net') || url.includes('rgstatic.net');
+  }
+}
+
+function imageReferer(url: string): string {
+  try {
+    const { hostname, origin } = new URL(url);
+    if (hostname.includes('rgstatic.net') || hostname.includes('researchgate.net')) {
+      return 'https://www.researchgate.net/';
+    }
+    return origin + '/';
+  } catch {
+    return 'https://www.researchgate.net/';
+  }
+}
+
+function buildDocumentHeaders(targetUrl: string): Record<string, string> {
+  const researchGate = isResearchGateUrl(targetUrl);
+
+  return compactHeaders({
+    Accept:
+      'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8',
+    'Accept-Language': 'en-US,en;q=0.9',
+    'Accept-Encoding': 'gzip, deflate, br, zstd',
+    'Cache-Control': 'max-age=0',
+    Connection: 'keep-alive',
+    DNT: '1',
+    Priority: 'u=0, i',
+    'Sec-Ch-Ua': '"Google Chrome";v="131", "Chromium";v="131", "Not_A Brand";v="24"',
+    'Sec-Ch-Ua-Mobile': '?0',
+    'Sec-Ch-Ua-Platform': '"Windows"',
+    'Sec-Fetch-Dest': 'document',
+    'Sec-Fetch-Mode': 'navigate',
+    'Sec-Fetch-Site': researchGate ? 'same-origin' : 'none',
+    'Sec-Fetch-User': '?1',
+    'Upgrade-Insecure-Requests': '1',
+    'User-Agent': CHROME_USER_AGENT,
+    Referer: researchGate ? 'https://www.researchgate.net/' : undefined,
+  });
+}
+
+function buildImageHeaders(imageUrl: string): Record<string, string> {
+  const referer = imageReferer(imageUrl);
+
+  return compactHeaders({
+    Accept: 'image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8',
+    'Accept-Language': 'en-US,en;q=0.9',
+    'Accept-Encoding': 'gzip, deflate, br, zstd',
+    'Cache-Control': 'no-cache',
+    Connection: 'keep-alive',
+    DNT: '1',
+    Priority: 'u=2, i',
+    'Sec-Ch-Ua': '"Google Chrome";v="131", "Chromium";v="131", "Not_A Brand";v="24"',
+    'Sec-Ch-Ua-Mobile': '?0',
+    'Sec-Ch-Ua-Platform': '"Windows"',
+    'Sec-Fetch-Dest': 'image',
+    'Sec-Fetch-Mode': 'no-cors',
+    'Sec-Fetch-Site': 'cross-site',
+    'User-Agent': CHROME_USER_AGENT,
+    Referer: referer,
+  });
+}
+
+const BROWSER_HEADERS: Record<string, string> = buildDocumentHeaders('https://example.com/');
 
 const FAIL_COOLDOWN_MS = 15 * 60 * 1000;
 const RESEARCH_GATE_GAP_MS = 2000;
@@ -149,7 +217,7 @@ async function fetchHtmlWithNode(url: string): Promise<{ html: string; finalUrl:
       method: 'GET',
       redirect: 'follow',
       signal: controller.signal,
-      headers: BROWSER_HEADERS,
+      headers: buildDocumentHeaders(url),
     });
 
     if (!response.ok) {
@@ -233,13 +301,6 @@ function classifyResearchGateHtml(html: string): ResearchGatePageKind {
   if (!html.trim()) return 'empty';
 
   if (
-    /sign\s*in|log\s*in|login\.researchgate|please log in|create an account/i.test(html) &&
-    !hasPreviewMetadata(html)
-  ) {
-    return 'sign-in';
-  }
-
-  if (
     /cloudflare|cf-browser-verification|cf-challenge|challenges\.cloudflare\.com|just a moment|attention required|cf-mitigated|enable javascript and cookies/i.test(
       lower
     )
@@ -247,12 +308,19 @@ function classifyResearchGateHtml(html: string): ResearchGatePageKind {
     return 'bot-check';
   }
 
-  if (/access denied|403 forbidden|request blocked|you have been blocked/i.test(lower)) {
+  if (/temporarily unavailable|access denied|403 forbidden|request blocked|you have been blocked/i.test(lower)) {
     return 'access-denied';
   }
 
   if (hasPreviewMetadata(html)) {
     return 'publication';
+  }
+
+  if (
+    /sign\s*in|log\s*in|login\.researchgate|please log in|create an account/i.test(html) &&
+    !hasPreviewMetadata(html)
+  ) {
+    return 'sign-in';
   }
 
   return 'unknown';
@@ -310,8 +378,27 @@ function logResearchGateHtmlDiagnostics(
   logger.warn(`ResearchGate HTML diagnostic [${context}]`, payload);
 }
 
+async function warmupResearchGateSession(): Promise<void> {
+  try {
+    await gotScraping({
+      url: 'https://www.researchgate.net/',
+      timeout: { request: 15000 },
+      throwHttpErrors: false,
+      headerGeneratorOptions: SCRAPER_HEADER_OPTIONS,
+      headers: buildDocumentHeaders('https://www.researchgate.net/'),
+      responseType: 'text',
+    });
+  } catch (error) {
+    logger.warn('ResearchGate session warmup failed', error);
+  }
+}
+
 async function fetchHtmlWithScraper(url: string, attempts = 3): Promise<{ html: string; finalUrl: string } | null> {
   const run = async (): Promise<{ html: string; finalUrl: string } | null> => {
+    if (isResearchGateUrl(url)) {
+      await warmupResearchGateSession();
+    }
+
     let lastHtml = '';
     let lastFinalUrl = url;
     let lastStatusCode: number | undefined;
@@ -321,16 +408,9 @@ async function fetchHtmlWithScraper(url: string, attempts = 3): Promise<{ html: 
         const response = await gotScraping({
           url,
           timeout: { request: 25000 },
-          headerGeneratorOptions: {
-            browsers: [{ name: 'chrome', minVersion: 120, maxVersion: 124 }],
-            devices: ['desktop'],
-            operatingSystems: ['windows'],
-            locales: ['en-US'],
-          },
-          headers: {
-            Accept: BROWSER_HEADERS.Accept,
-            'Accept-Language': BROWSER_HEADERS['Accept-Language'],
-          },
+          throwHttpErrors: false,
+          headerGeneratorOptions: SCRAPER_HEADER_OPTIONS,
+          headers: buildDocumentHeaders(url),
           responseType: 'text',
         });
 
@@ -394,15 +474,6 @@ async function fetchHtmlWithScraper(url: string, attempts = 3): Promise<{ html: 
   }
 
   return run();
-}
-
-function isResearchGateUrl(url: string): boolean {
-  try {
-    const { hostname } = new URL(url);
-    return hostname.includes('researchgate.net');
-  } catch {
-    return url.includes('researchgate.net');
-  }
 }
 
 async function fetchPublicationHtml(url: string): Promise<{ html: string; finalUrl: string } | null> {
@@ -487,18 +558,6 @@ export async function fetchLinkPreview(url: string): Promise<LinkPreview> {
   }
 }
 
-function imageReferer(url: string): string {
-  try {
-    const { hostname, origin } = new URL(url);
-    if (hostname.includes('rgstatic.net') || hostname.includes('researchgate.net')) {
-      return 'https://www.researchgate.net/';
-    }
-    return origin + '/';
-  } catch {
-    return 'https://www.researchgate.net/';
-  }
-}
-
 async function fetchRemoteImageWithScraper(
   url: string
 ): Promise<{ buffer: Buffer; contentType: string } | null> {
@@ -507,16 +566,9 @@ async function fetchRemoteImageWithScraper(
       const response = await gotScraping({
         url,
         timeout: { request: 25000 },
-        headerGeneratorOptions: {
-          browsers: [{ name: 'chrome', minVersion: 120, maxVersion: 124 }],
-          devices: ['desktop'],
-          operatingSystems: ['windows'],
-          locales: ['en-US'],
-        },
-        headers: {
-          Accept: 'image/avif,image/webp,image/apng,image/*,*/*;q=0.8',
-          Referer: imageReferer(url),
-        },
+        throwHttpErrors: false,
+        headerGeneratorOptions: SCRAPER_HEADER_OPTIONS,
+        headers: buildImageHeaders(url),
         responseType: 'buffer',
       });
 
@@ -556,11 +608,7 @@ export async function fetchRemoteImage(
   try {
     const response = await fetch(url, {
       signal: controller.signal,
-      headers: {
-        Accept: 'image/avif,image/webp,image/apng,image/*,*/*;q=0.8',
-        Referer: imageReferer(url),
-        'User-Agent': BROWSER_HEADERS['User-Agent'],
-      },
+      headers: buildImageHeaders(url),
     });
 
     if (response.ok) {
