@@ -1,4 +1,5 @@
 import { query, queryOne, transaction } from '../../config/database.js';
+import { logger } from '../../config/logger.js';
 import { ApiError } from '../../shared/middleware/error.middleware.js';
 import { slugify, generateUniqueSlug } from '../../shared/utils/slugify.js';
 import {
@@ -12,7 +13,7 @@ import {
   inferPublicationSource,
   syncResearchTeamMembers,
 } from './research-team.service.js';
-import { resolveResearchLinkPreview, normalizePreviewUrl } from '../link-preview/link-preview.service.js';
+import { resolveResearchLinkPreview, normalizePreviewUrl, isCachedPreviewImage } from '../link-preview/link-preview.service.js';
 
 export type SectionPostTable = 'tele_health_posts' | 'research_posts';
 
@@ -259,9 +260,22 @@ export function createSectionPostsService(table: SectionPostTable) {
         const normalizedPublicationUrl = data.publicationUrl
           ? normalizePreviewUrl(data.publicationUrl)
           : null;
+
+        if (normalizedPublicationUrl) {
+          logger.info(`Research preview fetch on create: ${normalizedPublicationUrl}`);
+        }
+
         const linkPreview = normalizedPublicationUrl
           ? await resolveResearchLinkPreview(normalizedPublicationUrl)
           : { previewImageUrl: null, previewDescription: null, publicationSource: null };
+
+        if (normalizedPublicationUrl) {
+          logger.info('Research preview create result', {
+            publicationUrl: normalizedPublicationUrl,
+            previewImageUrl: linkPreview.previewImageUrl,
+            hasDescription: Boolean(linkPreview.previewDescription),
+          });
+        }
 
         const publicationSource =
           data.publicationSource ||
@@ -401,17 +415,35 @@ export function createSectionPostsService(table: SectionPostTable) {
           ? normalizePreviewUrl(existing.publication_url)
           : null;
         const publicationUrlChanged = normalizedPublicationUrl !== previousPublicationUrl;
+        const existingPreviewImageUrl = existing.preview_image_url as string | null;
+        const hasCloudinaryPreview = isCachedPreviewImage(existingPreviewImageUrl);
+        const shouldFetchPreview = Boolean(
+          normalizedPublicationUrl &&
+            (publicationUrlChanged || !hasCloudinaryPreview)
+        );
 
         let linkPreview = {
-          previewImageUrl: existing.preview_image_url as string | null,
+          previewImageUrl: existingPreviewImageUrl,
           previewDescription: existing.preview_description as string | null,
           publicationSource: existing.publication_source as string | null,
         };
 
-        if (publicationUrlChanged) {
-          linkPreview = normalizedPublicationUrl
-            ? await resolveResearchLinkPreview(normalizedPublicationUrl)
-            : { previewImageUrl: null, previewDescription: null, publicationSource: null };
+        if (shouldFetchPreview) {
+          const reason = publicationUrlChanged ? 'URL changed' : 'missing Cloudinary preview';
+          logger.info(`Research preview fetch on update (${reason}): ${normalizedPublicationUrl}`);
+          linkPreview = await resolveResearchLinkPreview(normalizedPublicationUrl);
+          logger.info('Research preview update result', {
+            researchId: id,
+            publicationUrl: normalizedPublicationUrl,
+            previewImageUrl: linkPreview.previewImageUrl,
+            hasDescription: Boolean(linkPreview.previewDescription),
+          });
+        } else {
+          logger.info('Research preview fetch skipped on update (Cloudinary preview exists)', {
+            researchId: id,
+            publicationUrl: normalizedPublicationUrl,
+            existingPreviewImageUrl,
+          });
         }
 
         await query(
