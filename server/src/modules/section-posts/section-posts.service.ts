@@ -12,7 +12,7 @@ import {
   inferPublicationSource,
   syncResearchTeamMembers,
 } from './research-team.service.js';
-import { resolveResearchLinkPreview, normalizePreviewUrl, cachePreviewImageUrl } from '../link-preview/link-preview.service.js';
+import { resolveResearchLinkPreview, normalizePreviewUrl } from '../link-preview/link-preview.service.js';
 
 export type SectionPostTable = 'tele_health_posts' | 'research_posts';
 
@@ -91,62 +91,6 @@ function buildSelectSql(table: SectionPostTable) {
   `;
 }
 
-async function hydrateResearchPreviewImages<
-  T extends { id: string; previewImageUrl?: string | null; publicationUrl?: string | null; previewDescription?: string | null },
->(items: T[]): Promise<T[]> {
-  const hydrated: T[] = [];
-
-  for (const item of items) {
-    const current = item.previewImageUrl;
-    if (current?.includes('res.cloudinary.com')) {
-      hydrated.push(item);
-      continue;
-    }
-
-    if (!current && item.publicationUrl) {
-      const resolved = await resolveResearchLinkPreview(item.publicationUrl);
-      if (!resolved.previewImageUrl) {
-        hydrated.push(item);
-        continue;
-      }
-
-      await query(
-        `UPDATE research_posts
-         SET preview_image_url = $1,
-             preview_description = COALESCE(preview_description, $2)
-         WHERE id = $3`,
-        [resolved.previewImageUrl, resolved.previewDescription, item.id]
-      );
-
-      hydrated.push({
-        ...item,
-        previewImageUrl: resolved.previewImageUrl,
-        previewDescription: resolved.previewDescription ?? item.previewDescription,
-      });
-      continue;
-    }
-
-    if (!current) {
-      hydrated.push(item);
-      continue;
-    }
-
-    const cached = await cachePreviewImageUrl(current);
-    if (cached && cached !== current) {
-      await query('UPDATE research_posts SET preview_image_url = $1 WHERE id = $2', [
-        cached,
-        item.id,
-      ]);
-      hydrated.push({ ...item, previewImageUrl: cached });
-      continue;
-    }
-
-    hydrated.push(item);
-  }
-
-  return hydrated;
-}
-
 export function createSectionPostsService(table: SectionPostTable) {
   const meta = TABLE_META[table];
 
@@ -206,14 +150,10 @@ export function createSectionPostsService(table: SectionPostTable) {
     );
 
     const mappedItems = rows.map((row) => mapRow(table, row));
-    let items =
+    const items =
       table === 'research_posts'
         ? await attachTeamMembersToResearchPosts(mappedItems)
         : mappedItems;
-
-    if (table === 'research_posts') {
-      items = await hydrateResearchPreviewImages(items);
-    }
 
     return {
       items,
@@ -240,9 +180,8 @@ export function createSectionPostsService(table: SectionPostTable) {
     const mapped = mapRow(table, row);
     if (table === 'research_posts') {
       const teamMembers = await getTeamMembersForResearchPost(mapped.id);
-      const [hydrated] = await hydrateResearchPreviewImages([mapped]);
       return {
-        ...hydrated,
+        ...mapped,
         teamMembers,
         teamMemberIds: teamMembers.map((member) => member.id),
       };
