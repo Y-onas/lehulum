@@ -26,6 +26,12 @@ const STORAGE_VERSION = '3.8'; // Footer marquee: Pan-Africanism + Campaign
 const VERSION_KEY = 'lehulum_cms_version';
 const API_BASE = import.meta.env.VITE_API_URL || '/api';
 
+function parseWhatItCovers(value: unknown): string[] {
+  if (Array.isArray(value)) return value.filter((item) => typeof item === 'string' && item.trim());
+  if (typeof value !== 'string' || !value.trim()) return [];
+  return value.split('\n').map((line) => line.trim()).filter(Boolean);
+}
+
 type Listener = () => void;
 
 function clone<T>(v: T): T {
@@ -402,7 +408,7 @@ export class ContentStore {
         currency: p.currency || 'ETB',
         donationType: p.donation_type || p.donationType || 'one-time',
         description: p.description || '',
-        whatItCovers: p.what_it_covers || p.whatItCovers || [],
+        whatItCovers: parseWhatItCovers(p.what_it_covers ?? p.whatItCovers),
         icon: p.icon || '',
         linkedCampaignId: p.linked_campaign_id || p.linkedCampaignId,
         active: p.active !== false,

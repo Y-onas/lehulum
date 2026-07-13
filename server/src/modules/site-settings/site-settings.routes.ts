@@ -56,6 +56,7 @@ const updateSettingsSchema = z.object({
       infoNote: z.string().optional(),
     })
     .optional(),
+  usdToEtbRate: z.number().positive().max(10000).optional(),
 });
 
 // Public endpoint
@@ -78,7 +79,12 @@ router.patch(
   async (req: any, res, next) => {
     try {
       const before = await settingsService.getSiteSettings();
-      const settings = await settingsService.updateSiteSettings(req.body, req.user.userId);
+      const payload = { ...req.body };
+      if (payload.usdToEtbRate !== undefined) {
+        payload.usdToEtbSource = 'manual';
+        payload.usdToEtbUpdatedAt = new Date().toISOString();
+      }
+      const settings = await settingsService.updateSiteSettings(payload, req.user.userId);
 
       await logAuditAction({
         actorId: req.user.userId,

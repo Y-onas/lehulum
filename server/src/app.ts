@@ -25,6 +25,7 @@ import researchRoutes from './modules/section-posts/research.routes.js';
 import faqRoutes from './modules/faq/faq.routes.js';
 import partnersRoutes from './modules/partners/partners.routes.js';
 import linkPreviewRoutes from './modules/link-preview/link-preview.routes.js';
+import paymentsRoutes from './modules/payments/payments.routes.js';
 
 const clientDist = path.resolve(process.cwd(), 'dist');
 
@@ -34,8 +35,17 @@ export function createApp() {
   // Clerk webhooks need the raw body for Svix signature verification
   app.use('/api/auth/webhooks/clerk', express.raw({ type: 'application/json' }));
 
-  // Middleware
-  app.use(express.json({ limit: '10mb' }));
+  // Middleware — capture raw body for payment webhooks
+  app.use(
+    express.json({
+      limit: '10mb',
+      verify(req: express.Request & { rawBody?: string }, _res, buf) {
+        if (req.originalUrl?.startsWith('/api/payments/chapa/webhook')) {
+          req.rawBody = buf.toString('utf8');
+        }
+      },
+    })
+  );
   app.use(express.urlencoded({ extended: true }));
   app.use(getCorsMiddleware());
 
@@ -67,6 +77,7 @@ export function createApp() {
   app.use('/api/faq', faqRoutes);
   app.use('/api/partners', partnersRoutes);
   app.use('/api/link-preview', linkPreviewRoutes);
+  app.use('/api/payments', paymentsRoutes);
 
   // Production: serve Vite build (same Render service as API)
   if (process.env.NODE_ENV === 'production' && fs.existsSync(clientDist)) {

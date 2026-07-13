@@ -1,5 +1,4 @@
 import { query, queryOne, transaction } from '../../config/database.js';
-import { logger } from '../../config/logger.js';
 import { ApiError } from '../../shared/middleware/error.middleware.js';
 import { slugify, generateUniqueSlug } from '../../shared/utils/slugify.js';
 import {
@@ -260,22 +259,9 @@ export function createSectionPostsService(table: SectionPostTable) {
         const normalizedPublicationUrl = data.publicationUrl
           ? normalizePreviewUrl(data.publicationUrl)
           : null;
-
-        if (normalizedPublicationUrl) {
-          logger.info(`Research preview fetch on create: ${normalizedPublicationUrl}`);
-        }
-
         const linkPreview = normalizedPublicationUrl
           ? await resolveResearchLinkPreview(normalizedPublicationUrl)
           : { previewImageUrl: null, previewDescription: null, publicationSource: null };
-
-        if (normalizedPublicationUrl) {
-          logger.info('Research preview create result', {
-            publicationUrl: normalizedPublicationUrl,
-            previewImageUrl: linkPreview.previewImageUrl,
-            hasDescription: Boolean(linkPreview.previewDescription),
-          });
-        }
 
         const publicationSource =
           data.publicationSource ||
@@ -429,21 +415,7 @@ export function createSectionPostsService(table: SectionPostTable) {
         };
 
         if (shouldFetchPreview) {
-          const reason = publicationUrlChanged ? 'URL changed' : 'missing Cloudinary preview';
-          logger.info(`Research preview fetch on update (${reason}): ${normalizedPublicationUrl}`);
           linkPreview = await resolveResearchLinkPreview(normalizedPublicationUrl);
-          logger.info('Research preview update result', {
-            researchId: id,
-            publicationUrl: normalizedPublicationUrl,
-            previewImageUrl: linkPreview.previewImageUrl,
-            hasDescription: Boolean(linkPreview.previewDescription),
-          });
-        } else {
-          logger.info('Research preview fetch skipped on update (Cloudinary preview exists)', {
-            researchId: id,
-            publicationUrl: normalizedPublicationUrl,
-            existingPreviewImageUrl,
-          });
         }
 
         await query(

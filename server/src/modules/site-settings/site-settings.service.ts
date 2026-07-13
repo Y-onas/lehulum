@@ -7,6 +7,7 @@ import {
   DEFAULT_CONTACT_PAGE_CONFIG,
   mergeContactPageConfig,
 } from './contact-page.defaults.js';
+import { invalidateExchangeRateCache } from '../payments/exchange-rate.service.js';
 
 const DEFAULT_ABOUT = {
   tagline: 'Access to Excellence',
@@ -89,6 +90,9 @@ export async function updateSiteSettings(data: any, updatedBy: string) {
     'values',
     'about_page_config',
     'contact_page_config',
+    'usd_to_etb_rate',
+    'usd_to_etb_source',
+    'usd_to_etb_updated_at',
   ];
 
   for (const field of allowedFields) {
@@ -117,6 +121,10 @@ export async function updateSiteSettings(data: any, updatedBy: string) {
       `UPDATE site_settings SET ${fields.join(', ')} WHERE id = $${paramIndex}`,
       params
     );
+
+    if (data.usdToEtbRate !== undefined) {
+      invalidateExchangeRateCache();
+    }
   }
 
   return await getSiteSettings();

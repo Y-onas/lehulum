@@ -37,6 +37,28 @@ router.get('/', async (req, res, next) => {
   }
 });
 
+router.get(
+  '/manage',
+  requireAuth,
+  async (_req, res, next) => {
+    try {
+      const packages = await packagesService.listDonationPackages();
+      res.json({ success: true, data: { items: packages, total: packages.length } });
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
+router.get('/:id', async (req, res, next) => {
+  try {
+    const pkg = await packagesService.getDonationPackageById(req.params.id);
+    res.json({ success: true, data: pkg });
+  } catch (error) {
+    next(error);
+  }
+});
+
 router.use(requireAuth);
 
 router.post(

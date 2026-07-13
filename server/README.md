@@ -58,6 +58,12 @@ CLOUDINARY_API_SECRET=...
 VITE_APP_URL=http://localhost:3000
 VITE_SUPER_ADMIN_EMAIL=yonasdegarege21@gmail.com
 
+# Chapa Payments (optional — enable when ready)
+CHAPA_SECRET_KEY=CHASECK_TEST-...
+CHAPA_WEBHOOK_SECRET=whsec_...
+# CHAPA_CALLBACK_URL=http://localhost:3000/donate/callback
+# CHAPA_RETURN_URL=http://localhost:3000/donate/success
+
 # Server
 PORT=3001
 ALLOWED_ORIGINS=http://localhost:3000

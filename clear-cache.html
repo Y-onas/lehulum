@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Clear Lehulum Cache</title>
+</head>
+<body>
+    <h1>Clear Lehulum CMS Cache</h1>
+    <button onclick="clearCache()">Clear Cache and Reload</button>
+    <div id="result"></div>
+    
+    <script>
+        function clearCache() {
+            localStorage.removeItem('lehulum_cms_data');
+            document.getElementById('result').innerHTML = '<p style="color: green;">Cache cleared! Redirecting to homepage...</p>';
+            setTimeout(() => {
+                window.location.href = 'http://localhost:3000';
+            }, 1000);
+        }
+    </script>
+</body>
+</html>

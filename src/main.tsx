@@ -17,6 +17,8 @@ import WorkDetailPage from './pages/WorkDetailPage.tsx';
 import CampaignsPage from './pages/CampaignsPage.tsx';
 import CampaignDetailPage from './pages/CampaignDetailPage.tsx';
 import DonatePage from './pages/DonatePage.tsx';
+import DonateSuccessPage from './pages/DonateSuccessPage.tsx';
+import DonateCallbackPage from './pages/DonateCallbackPage.tsx';
 import StoriesPage from './pages/StoriesPage.tsx';
 import ArticleDetailPage from './pages/ArticleDetailPage.tsx';
 import VideosPage from './pages/VideosPage.tsx';
@@ -66,6 +68,7 @@ import Settings from './pages/admin/Settings.tsx';
 import SettingsSEO from './pages/admin/SettingsSEO.tsx';
 import SettingsRoles from './pages/admin/SettingsRoles.tsx';
 import SettingsFooter from './pages/admin/SettingsFooter.tsx';
+import SettingsPayments from './pages/admin/SettingsPayments.tsx';
 import AboutPageEditor from './pages/admin/AboutPageEditor.tsx';
 import ContactPageEditor from './pages/admin/ContactPageEditor.tsx';
 import PartnersPage from './pages/admin/PartnersPage.tsx';
@@ -113,6 +116,8 @@ createRoot(document.getElementById('root')!).render(
             <Route path="/campaigns" element={<CampaignsPage />} />
             <Route path="/campaigns/:slug" element={<CampaignDetailPage />} />
             <Route path="/donate" element={<DonatePage />} />
+            <Route path="/donate/success" element={<DonateSuccessPage />} />
+            <Route path="/donate/callback" element={<DonateCallbackPage />} />
             <Route path="/stories" element={<StoriesPage />} />
             <Route path="/stories/:slug" element={<ArticleDetailPage />} />
             <Route path="/videos" element={<VideosPage />} />
@@ -197,6 +202,7 @@ createRoot(document.getElementById('root')!).render(
               
               {/* System */}
               <Route path="settings" element={<Settings />} />
+              <Route path="settings/payments" element={<SettingsPayments />} />
               <Route path="settings/seo" element={<SettingsSEO />} />
               <Route path="settings/roles" element={<SettingsRoles />} />
               <Route path="settings/footer" element={<SettingsFooter />} />
