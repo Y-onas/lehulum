@@ -50,7 +50,7 @@ async function applyPaymentStatusTransition(input: ApplyPaymentTransitionInput) 
       [
         input.status,
         input.providerReference ?? null,
-        JSON.stringify(input.providerPayload),
+        JSON.stringify(input.providerPayload) ?? null,
         input.isSuccess,
         input.txRef,
       ]

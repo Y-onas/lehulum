@@ -83,10 +83,11 @@ export default function Donations() {
 
   const pageLabel = useMemo(() => {
     if (total === 0) return 'No records';
+    if (search.trim()) return `Showing ${filtered.length} matches on page ${page}`;
     const start = (page - 1) * PAGE_SIZE + 1;
     const end = Math.min(page * PAGE_SIZE, total);
     return `${start}-${end} of ${total}`;
-  }, [page, total]);
+  }, [page, total, search, filtered.length]);
 
   return (
     <div className="p-4 lg:p-6 max-w-6xl">
@@ -100,7 +101,7 @@ export default function Donations() {
           type="text"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          placeholder="Search donors..."
+          placeholder="Search this page..."
           className="px-3 py-1.5 bg-white border border-gray-200 rounded-md text-[12px] outline-none focus:border-brand-yellow"
         />
         <select
@@ -125,7 +126,9 @@ export default function Donations() {
             Loading donations...
           </div>
         ) : filtered.length === 0 ? (
-          <div className="py-16 text-center text-sm text-gray-500">No campaign donations yet.</div>
+          <div className="py-16 text-center text-sm text-gray-500">
+            {search.trim() ? 'No matching donations found on this page.' : 'No campaign donations yet.'}
+          </div>
         ) : (
           <table className="w-full text-[12px]">
             <thead>

@@ -1,7 +1,9 @@
 const DEFAULT_DECIMALS = 2;
+/** Extra fraction digits for numeric inputs; must exceed target decimals to avoid double rounding. */
+const PARSE_FRACTION_DIGITS = 15;
 
 /** Stable decimal string for money parsing (integers skip float math entirely). */
-function numberToDecimalString(amount: number, decimals: number): string {
+function numberToDecimalString(amount: number): string {
   if (!Number.isFinite(amount)) {
     throw new Error('Invalid amount');
   }
@@ -10,7 +12,7 @@ function numberToDecimalString(amount: number, decimals: number): string {
     return String(amount);
   }
 
-  return amount.toFixed(decimals + 2);
+  return amount.toFixed(PARSE_FRACTION_DIGITS).replace(/\.?0+$/, '');
 }
 
 function parseDecimalStringToMinorUnits(raw: string, decimals: number): number {
@@ -34,7 +36,7 @@ function parseDecimalStringToMinorUnits(raw: string, decimals: number): number {
 
 /** Parse a money value into integer minor units (e.g. cents) with half-up rounding. */
 export function parseMoneyToMinorUnits(value: number | string, decimals = DEFAULT_DECIMALS): number {
-  const raw = typeof value === 'string' ? value.trim() : numberToDecimalString(value, decimals);
+  const raw = typeof value === 'string' ? value.trim() : numberToDecimalString(value);
   return parseDecimalStringToMinorUnits(raw, decimals);
 }
 

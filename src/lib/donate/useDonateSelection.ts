@@ -134,23 +134,28 @@ export function useDonateSelection(options?: { syncUrl?: boolean; campaignSlug?:
   useEffect(() => {
     if (!syncUrl) return;
 
-    const params = buildCheckoutSearchParams({
-      tab: activeTab,
-      amount:
-        activeTab === 'donation' ? (customAmount ? Number(customAmount) : amount) : undefined,
-      frequency: donationType,
-      packageId: selectedPackage || undefined,
-      campaignId: selectedCampaignId || undefined,
-      campaignAmount: customCampaignAmount ? Number(customCampaignAmount) : undefined,
-    });
+    setSearchParams(
+      (prev) => {
+        const params = buildCheckoutSearchParams({
+          tab: activeTab,
+          amount:
+            activeTab === 'donation' ? (customAmount ? Number(customAmount) : amount) : undefined,
+          frequency: donationType,
+          packageId: selectedPackage || undefined,
+          campaignId: selectedCampaignId || undefined,
+          campaignAmount: customCampaignAmount ? Number(customCampaignAmount) : undefined,
+        });
 
-    const payment = searchParams.get('payment');
-    if (payment) params.set('payment', payment);
+        const payment = prev.get('payment');
+        if (payment) params.set('payment', payment);
 
-    const campaign = searchParams.get('campaign');
-    if (campaign) params.set('campaign', campaign);
+        const campaign = prev.get('campaign');
+        if (campaign) params.set('campaign', campaign);
 
-    setSearchParams(params, { replace: true });
+        return params;
+      },
+      { replace: true }
+    );
   }, [
     activeTab,
     amount,
@@ -164,10 +169,15 @@ export function useDonateSelection(options?: { syncUrl?: boolean; campaignSlug?:
   ]);
 
   const handleTabChange = (value: string) => {
-    const params = new URLSearchParams(searchParams);
-    params.set('tab', value);
-    params.delete('payment');
-    setSearchParams(params, { replace: syncUrl });
+    setSearchParams(
+      (prev) => {
+        const params = new URLSearchParams(prev);
+        params.set('tab', value);
+        params.delete('payment');
+        return params;
+      },
+      { replace: syncUrl }
+    );
   };
 
   return {

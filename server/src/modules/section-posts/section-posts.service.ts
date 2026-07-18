@@ -46,16 +46,30 @@ async function buildResearchPreviewData(
       ? normalizePreviewUrl(existing.publication_url)
       : null;
 
+  const previousPublicationUrl = existing?.publication_url
+    ? normalizePreviewUrl(existing.publication_url)
+    : null;
+  const publicationUrlChanged = normalizedPublicationUrl !== previousPublicationUrl;
+
+  const resolvePublicationSource = (fetchedSource?: string | null): string | null => {
+    if (data.publicationSource) {
+      return data.publicationSource;
+    }
+    if (fetchedSource) {
+      return fetchedSource;
+    }
+    if (!publicationUrlChanged && existing?.publication_source) {
+      return existing.publication_source;
+    }
+    return inferPublicationSource(normalizedPublicationUrl) || null;
+  };
+
   if (manualPreview) {
     return {
       publicationUrl: normalizedPublicationUrl,
       previewImageUrl: manualPreview,
       previewDescription: existing?.preview_description ?? null,
-      publicationSource:
-        data.publicationSource ||
-        existing?.publication_source ||
-        inferPublicationSource(normalizedPublicationUrl) ||
-        null,
+      publicationSource: resolvePublicationSource(),
     };
   }
 
@@ -64,17 +78,10 @@ async function buildResearchPreviewData(
       publicationUrl: null,
       previewImageUrl: null,
       previewDescription: null,
-      publicationSource:
-        data.publicationSource ||
-        existing?.publication_source ||
-        null,
+      publicationSource: resolvePublicationSource(),
     };
   }
 
-  const previousPublicationUrl = existing?.publication_url
-    ? normalizePreviewUrl(existing.publication_url)
-    : null;
-  const publicationUrlChanged = normalizedPublicationUrl !== previousPublicationUrl;
   const existingPreviewImageUrl = existing?.preview_image_url ?? null;
   const shouldFetchPreview = publicationUrlChanged || !isCachedPreviewImage(existingPreviewImageUrl);
 
@@ -83,11 +90,7 @@ async function buildResearchPreviewData(
       publicationUrl: normalizedPublicationUrl,
       previewImageUrl: existingPreviewImageUrl,
       previewDescription: existing?.preview_description ?? null,
-      publicationSource:
-        data.publicationSource ||
-        existing?.publication_source ||
-        inferPublicationSource(normalizedPublicationUrl) ||
-        null,
+      publicationSource: resolvePublicationSource(),
     };
   }
 
@@ -97,11 +100,7 @@ async function buildResearchPreviewData(
     publicationUrl: normalizedPublicationUrl,
     previewImageUrl: fetched.previewImageUrl,
     previewDescription: fetched.previewDescription,
-    publicationSource:
-      data.publicationSource ||
-      fetched.publicationSource ||
-      inferPublicationSource(normalizedPublicationUrl) ||
-      null,
+    publicationSource: resolvePublicationSource(fetched.publicationSource),
   };
 }
 
@@ -314,6 +313,15 @@ export function createSectionPostsService(table: SectionPostTable) {
     );
     const slug = data.slug || generateUniqueSlug(baseSlug, existingSlugs.map((s) => s.slug));
 
+    const previewData =
+      table === 'research_posts'
+        ? await buildResearchPreviewData({
+            previewImageUrl: data.previewImageUrl,
+            publicationUrl: data.publicationUrl,
+            publicationSource: data.publicationSource,
+          })
+        : null;
+
     await transaction(async (client) => {
       if (table === 'tele_health_posts') {
         await client.query(
@@ -347,14 +355,6 @@ export function createSectionPostsService(table: SectionPostTable) {
           ]
         );
       } else {
-        const previewData = await buildResearchPreviewData(
-          {
-            previewImageUrl: data.previewImageUrl,
-            publicationUrl: data.publicationUrl,
-            publicationSource: data.publicationSource,
-          }
-        );
-
         await client.query(
           `INSERT INTO ${table}
             (id, title, slug, excerpt, summary, methodology, findings_summary, publication_url, publication_source,
@@ -371,10 +371,10 @@ export function createSectionPostsService(table: SectionPostTable) {
             data.summary || null,
             data.methodology || null,
             data.findingsSummary || null,
-            previewData.publicationUrl,
-            previewData.publicationSource,
-            previewData.previewImageUrl,
-            previewData.previewDescription,
+            previewData!.publicationUrl,
+            previewData!.publicationSource,
+            previewData!.previewImageUrl,
+            previewData!.previewDescription,
             data.heroImageId || null,
             data.cardImageId || null,
             data.authorName || null,

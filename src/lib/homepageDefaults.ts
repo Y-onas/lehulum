@@ -258,7 +258,7 @@ function resolveHowToHelpCardImages(
   homepage: HomepageConfig,
   defaults: HomePageImagesConfig
 ): string[] {
-  return DEFAULT_HOME_PAGE_IMAGES.howToHelpCardImages.map((fallback, index) =>
+  return defaults.howToHelpCardImages.map((fallback, index) =>
     resolveCmsImageFromSources(
       overrides.howToHelpCardImages?.[index],
       homepage.howToHelpCardImages?.[index],

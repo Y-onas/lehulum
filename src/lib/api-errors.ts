@@ -194,9 +194,7 @@ export function validateSocialLinks(
 
     if (!url) {
       if (allowEmptyUrls) return;
-      if (platform) {
-        errors[`socialLinks.${index}.url`] = 'Enter a URL for this platform or clear the row.';
-      }
+      errors[`socialLinks.${index}.url`] = 'Enter a URL for this platform or clear the row.';
       return;
     }
 
