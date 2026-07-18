@@ -18,6 +18,7 @@ async function chapaRequest<T>(
   }
 
   let response: Response;
+  let rawText: string;
   try {
     response = await fetch(`${config.baseUrl}${path}`, {
       ...options,
@@ -28,6 +29,7 @@ async function chapaRequest<T>(
       },
       signal: AbortSignal.timeout(CHAPA_REQUEST_TIMEOUT_MS),
     });
+    rawText = await response.text();
   } catch (error) {
     if (
       error instanceof Error &&
@@ -37,8 +39,6 @@ async function chapaRequest<T>(
     }
     throw error;
   }
-
-  const rawText = await response.text();
   let body: {
     message?: string | Record<string, string[]>;
     status?: string;

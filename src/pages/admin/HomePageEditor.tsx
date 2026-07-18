@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { ArrowLeft, Loader2, Save } from 'lucide-react';
 import { toast } from 'sonner';
 import PageHeader from '@/components/admin/shared/PageHeader';
+import ErrorMessage from '@/components/admin/shared/ErrorMessage';
 import AdminFormDraftBanner from '@/components/admin/shared/AdminFormDraftBanner';
 import ImageUploader from '@/components/admin/ImageUploader';
 import { useAdminAPI } from '@/lib/api-client';
@@ -16,8 +17,9 @@ import {
   pickHomePageImagesForStore,
 } from '@/lib/homePageImages';
 import type { HomePageImagesConfig } from '@/types/content';
+import type { SiteSettingsApiData, SiteSettingsGetResponse } from '@/lib/siteSettingsApi';
 
-function mapApiToForm(data: any): HomePageImagesConfig {
+function mapApiToForm(data: SiteSettingsApiData): HomePageImagesConfig {
   return mergeHomePageConfig(data.home_page_config);
 }
 
@@ -135,6 +137,7 @@ export default function HomePageEditor() {
   const navigate = useNavigate();
   const { store } = useCMS();
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [form, setForm] = useState<HomePageImagesConfig | null>(null);
   const [baseline, setBaseline] = useState<HomePageImagesConfig | null>(null);
@@ -148,35 +151,36 @@ export default function HomePageEditor() {
     ready: !loading && form !== null && baseline !== null,
   });
 
-  useEffect(() => {
-    let cancelled = false;
+  const loadSettings = useCallback(async (signal?: { cancelled: boolean }) => {
+    try {
+      setLoading(true);
+      setLoadError(null);
+      const response = await api.get<SiteSettingsGetResponse>('/site-settings');
+      if (signal?.cancelled) return;
 
-    async function load() {
-      try {
-        setLoading(true);
-        const response = await api.get<{ success: boolean; data: any }>('/site-settings');
-        if (!cancelled) {
-          const mapped = mapApiToForm(response.data);
-          setForm(mapped);
-          setBaseline(mapped);
-        }
-      } catch (error: any) {
-        if (!cancelled) {
-          toast.error('Failed to load home page images: ' + error.message);
-          const fallback = mergeHomePageConfig(DEFAULT_HOME_PAGE_IMAGES);
-          setForm(fallback);
-          setBaseline(fallback);
-        }
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
+      const mapped = mapApiToForm(response.data);
+      setForm(mapped);
+      setBaseline(mapped);
+    } catch (error: unknown) {
+      if (signal?.cancelled) return;
+
+      const message = error instanceof Error ? error.message : 'Unknown error';
+      setLoadError(message);
+      setForm(null);
+      setBaseline(null);
+      toast.error('Failed to load home page images: ' + message);
+    } finally {
+      if (!signal?.cancelled) setLoading(false);
     }
-
-    void load();
-    return () => {
-      cancelled = true;
-    };
   }, [api]);
+
+  useEffect(() => {
+    const signal = { cancelled: false };
+    void loadSettings(signal);
+    return () => {
+      signal.cancelled = true;
+    };
+  }, [loadSettings]);
 
   const updateForm = (updater: (current: HomePageImagesConfig) => HomePageImagesConfig) => {
     setForm((prev) => (prev ? updater(prev) : prev));
@@ -202,10 +206,25 @@ export default function HomePageEditor() {
     }
   };
 
-  if (loading || !form) {
+  if (loading) {
     return (
       <div className="p-4 lg:p-6 flex items-center justify-center min-h-[40vh]">
         <Loader2 className="animate-spin text-gray-400" size={28} />
+      </div>
+    );
+  }
+
+  if (loadError || !form) {
+    return (
+      <div className="p-4 lg:p-6">
+        <PageHeader
+          title="Home Page Images"
+          subtitle="Grouped by home page section. Change photos here — not campaign, work, or story content."
+        />
+        <ErrorMessage
+          message={loadError || 'Home page settings could not be loaded.'}
+          onRetry={() => void loadSettings()}
+        />
       </div>
     );
   }

@@ -2,6 +2,7 @@ import { getChapaConfig, isChapaTestMode } from './chapa.config.js';
 import { resolveChapaPhone } from './chapa.phone.js';
 import { generateTxRef, initializePayment, verifyPayment } from './chapa.client.js';
 import type { ChapaInitializeResponse, ChapaVerifyResponse } from './chapa.types.js';
+import { formatMoneyAmount } from '../../../../shared/utils/money.js';
 
 /** Chapa limits customization.title to 16 characters on checkout modal */
 const CHAPA_TITLE_MAX = 16;
@@ -17,12 +18,12 @@ function chapaCustomization(title?: string, description?: string) {
   };
 }
 
-/** Chapa expects a decimal string; avoid Math.round on the whole amount (e.g. 1600.5 → 1601). */
+/** Chapa expects a decimal string; round via minor units to avoid float drift (e.g. 1.005 → 1.01). */
 function formatChapaAmount(amount: number): string {
   if (!Number.isFinite(amount) || amount <= 0) {
     throw new Error('Invalid payment amount');
   }
-  return (Math.round(amount * 100) / 100).toFixed(2);
+  return formatMoneyAmount(amount, 2);
 }
 
 export interface StartChapaCheckoutInput {

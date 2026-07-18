@@ -1,7 +1,8 @@
-import { resolveCmsImage, resolveCmsImageFromSources } from '@/lib/cmsImage';
+import { resolveCmsImageFromSources } from '@/lib/cmsImage';
 import {
   DEFAULT_HOME_PAGE_IMAGES,
   mergeHomePageConfig,
+  normalizeHomePageConfig,
 } from '@/lib/homePageImages';
 import type {
   Article,
@@ -14,7 +15,12 @@ import type {
   Work,
 } from '@/types/content';
 
-export { DEFAULT_HOME_PAGE_IMAGES, mergeHomePageConfig, pickHomePageImagesForStore } from '@/lib/homePageImages';
+export {
+  DEFAULT_HOME_PAGE_IMAGES,
+  mergeHomePageConfig,
+  normalizeHomePageConfig,
+  pickHomePageImagesForStore,
+} from '@/lib/homePageImages';
 
 export const PATIENTS_SCREENED_IMAGE = DEFAULT_HOME_PAGE_IMAGES.impactStatImages.patientsScreened;
 export const CONSULTATIONS_COMPLETED_IMAGE =
@@ -208,34 +214,38 @@ export function buildImpactStatsFromWorks(works: Work[]): ImpactStat[] {
 
 function applyHomeImpactImages(
   stats: ImpactStat[],
-  homePage: HomePageImagesConfig
+  overrides: Partial<HomePageImagesConfig>,
+  defaults: HomePageImagesConfig
 ): ImpactStat[] {
   return stats.map((stat) => {
     const category = categorizeImpactLabel(stat.label);
     if (category === 'patients') {
       return {
         ...stat,
-        image: resolveCmsImage(
-          homePage.impactStatImages.patientsScreened,
-          DEFAULT_HOME_PAGE_IMAGES.impactStatImages.patientsScreened
+        image: resolveCmsImageFromSources(
+          overrides.impactStatImages?.patientsScreened,
+          stat.image,
+          defaults.impactStatImages.patientsScreened
         ),
       };
     }
     if (category === 'communities') {
       return {
         ...stat,
-        image: resolveCmsImage(
-          homePage.impactStatImages.communitiesReached,
-          DEFAULT_HOME_PAGE_IMAGES.impactStatImages.communitiesReached
+        image: resolveCmsImageFromSources(
+          overrides.impactStatImages?.communitiesReached,
+          stat.image,
+          defaults.impactStatImages.communitiesReached
         ),
       };
     }
     if (category === 'consultations') {
       return {
         ...stat,
-        image: resolveCmsImage(
-          homePage.impactStatImages.consultationsCompleted,
-          DEFAULT_HOME_PAGE_IMAGES.impactStatImages.consultationsCompleted
+        image: resolveCmsImageFromSources(
+          overrides.impactStatImages?.consultationsCompleted,
+          stat.image,
+          defaults.impactStatImages.consultationsCompleted
         ),
       };
     }
@@ -243,9 +253,17 @@ function applyHomeImpactImages(
   });
 }
 
-function resolveHowToHelpCardImages(homePage: HomePageImagesConfig): string[] {
-  return homePage.howToHelpCardImages.map((url, index) =>
-    resolveCmsImage(url, DEFAULT_HOME_PAGE_IMAGES.howToHelpCardImages[index])
+function resolveHowToHelpCardImages(
+  overrides: Partial<HomePageImagesConfig>,
+  homepage: HomepageConfig,
+  defaults: HomePageImagesConfig
+): string[] {
+  return DEFAULT_HOME_PAGE_IMAGES.howToHelpCardImages.map((fallback, index) =>
+    resolveCmsImageFromSources(
+      overrides.howToHelpCardImages?.[index],
+      homepage.howToHelpCardImages?.[index],
+      fallback
+    )
   );
 }
 
@@ -256,10 +274,12 @@ export function resolveHomepage(
   articles: Article[] = []
 ): HomepageConfig {
   const computedStats = buildImpactStatsFromContent(works, articles);
-  const homePage = mergeHomePageConfig(siteSettings.homePage);
+  const homePageOverrides = normalizeHomePageConfig(siteSettings.homePage);
+  const homePageDefaults = mergeHomePageConfig(siteSettings.homePage);
   const impactStats = applyHomeImpactImages(
     computedStats.length > 0 ? computedStats : DEFAULT_IMPACT_STATS,
-    homePage
+    homePageOverrides,
+    homePageDefaults
   );
 
   const aboutBody =
@@ -275,7 +295,11 @@ export function resolveHomepage(
       homepage.heroSubtitle ||
       siteSettings.mission ||
       'Your support powers life-changing outreach, screening, consultations, and specialist care in underserved communities.',
-    heroImage: resolveCmsImageFromSources(homePage.heroImage, homepage.heroImage, HERO_IMAGE),
+    heroImage: resolveCmsImageFromSources(
+      homePageOverrides.heroImage,
+      homepage.heroImage,
+      HERO_IMAGE
+    ),
     heroCaption: homepage.heroCaption || siteSettings.motto || 'African for African',
     primaryCtaLabel: homepage.primaryCtaLabel || 'Support Our Mission',
     primaryCtaLink: homepage.primaryCtaLink || '/donate',
@@ -297,16 +321,16 @@ export function resolveHomepage(
       homepage.donationCtaBody ||
       'Every donation funds real ENT care — consultations, medicine, hearing tests, and outreach days in communities that need it most.',
     donationCtaImage: resolveCmsImageFromSources(
-      homePage.donationCtaImage,
+      homePageOverrides.donationCtaImage,
       homepage.donationCtaImage,
-      CTA_IMAGE,
+      CTA_IMAGE
     ),
     ctaEquipmentImage: resolveCmsImageFromSources(
-      homePage.ctaEquipmentImage,
+      homePageOverrides.ctaEquipmentImage,
       homepage.ctaEquipmentImage,
-      DEFAULT_HOME_PAGE_IMAGES.ctaEquipmentImage,
+      DEFAULT_HOME_PAGE_IMAGES.ctaEquipmentImage
     ),
-    howToHelpCardImages: resolveHowToHelpCardImages(homePage),
+    howToHelpCardImages: resolveHowToHelpCardImages(homePageOverrides, homepage, homePageDefaults),
     faqItems: homepage.faqItems.length > 0 ? homepage.faqItems : DEFAULT_FAQ_ITEMS,
     partners: homepage.partners.length > 0 ? homepage.partners : DEFAULT_PARTNERS,
   };

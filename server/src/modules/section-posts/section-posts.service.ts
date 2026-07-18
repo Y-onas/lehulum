@@ -38,8 +38,10 @@ async function buildResearchPreviewData(
   publicationSource: string | null;
 }> {
   const manualPreview = normalizeManualPreviewUrl(data.previewImageUrl);
-  const normalizedPublicationUrl = data.publicationUrl
-    ? normalizePreviewUrl(data.publicationUrl)
+  const normalizedPublicationUrl = data.publicationUrl !== undefined
+    ? data.publicationUrl?.trim()
+      ? normalizePreviewUrl(data.publicationUrl)
+      : null
     : existing?.publication_url
       ? normalizePreviewUrl(existing.publication_url)
       : null;
@@ -410,6 +412,25 @@ export function createSectionPostsService(table: SectionPostTable) {
       throw new ApiError(404, 'Post not found');
     }
 
+    const previewFieldsTouched =
+      table === 'research_posts' &&
+      (data.publicationUrl !== undefined || data.previewImageUrl !== undefined);
+
+    let previewData: Awaited<ReturnType<typeof buildResearchPreviewData>> | null = null;
+    if (previewFieldsTouched) {
+      previewData = await buildResearchPreviewData(
+        {
+          previewImageUrl: data.previewImageUrl,
+          publicationUrl:
+            data.publicationUrl !== undefined
+              ? data.publicationUrl
+              : existing.publication_url,
+          publicationSource: data.publicationSource,
+        },
+        existing
+      );
+    }
+
     const commonFields: Record<string, string> = {
       title: 'title',
       slug: 'slug',
@@ -436,7 +457,7 @@ export function createSectionPostsService(table: SectionPostTable) {
     const researchFields: Record<string, string> = {
       methodology: 'methodology',
       findingsSummary: 'findings_summary',
-      publicationSource: 'publication_source',
+      ...(previewFieldsTouched ? {} : { publicationSource: 'publication_source' }),
     };
 
     const fieldMap = {
@@ -460,59 +481,80 @@ export function createSectionPostsService(table: SectionPostTable) {
       values.push(JSON.stringify(data.contentBlocks));
     }
 
-    if (updates.length > 0) {
-      updates.push(`updated_by = $${paramIndex++}`);
-      values.push(userId);
-      updates.push(`updated_at = CURRENT_TIMESTAMP`);
-      const whereId = paramIndex++;
-      values.push(id);
+    const hasResearchTeamUpdate = table === 'research_posts' && data.teamMemberIds !== undefined;
+    const hasPublicationSourceOnlyUpdate =
+      table === 'research_posts' &&
+      !previewFieldsTouched &&
+      data.publicationSource !== undefined;
+    const hasPreviewOnlyUpdate =
+      table === 'research_posts' && previewData !== null && updates.length === 0;
 
-      await query(
-        `UPDATE ${table} SET ${updates.join(', ')} WHERE id = $${whereId}`,
-        values
-      );
+    if (previewData && !hasPreviewOnlyUpdate) {
+      updates.push(`publication_url = $${paramIndex++}`);
+      values.push(previewData.publicationUrl);
+      updates.push(`preview_image_url = $${paramIndex++}`);
+      values.push(previewData.previewImageUrl);
+      updates.push(`preview_description = $${paramIndex++}`);
+      values.push(previewData.previewDescription);
+      updates.push(`publication_source = $${paramIndex++}`);
+      values.push(previewData.publicationSource);
     }
 
-    if (table === 'research_posts') {
-      if (data.publicationUrl !== undefined || data.previewImageUrl !== undefined) {
-        const previewData = await buildResearchPreviewData(
-          {
-            previewImageUrl: data.previewImageUrl,
-            publicationUrl:
-              data.publicationUrl !== undefined
-                ? data.publicationUrl
-                : existing.publication_url,
-            publicationSource: data.publicationSource,
-          },
-          existing
-        );
+    if (
+      updates.length === 0 &&
+      !hasResearchTeamUpdate &&
+      !hasPublicationSourceOnlyUpdate &&
+      !hasPreviewOnlyUpdate
+    ) {
+      return getPostByIdOrSlug(id);
+    }
 
-        await query(
+    await transaction(async (client) => {
+      if (updates.length > 0) {
+        updates.push(`updated_by = $${paramIndex++}`);
+        values.push(userId);
+        updates.push(`updated_at = CURRENT_TIMESTAMP`);
+        const whereId = paramIndex++;
+        values.push(id);
+
+        await client.query(
+          `UPDATE ${table} SET ${updates.join(', ')} WHERE id = $${whereId}`,
+          values
+        );
+      } else if (hasPreviewOnlyUpdate && previewData) {
+        await client.query(
           `UPDATE research_posts
            SET publication_url = $1,
                preview_image_url = $2,
                preview_description = $3,
                publication_source = $4,
+               updated_by = $5,
                updated_at = CURRENT_TIMESTAMP
-           WHERE id = $5`,
+           WHERE id = $6`,
           [
             previewData.publicationUrl,
             previewData.previewImageUrl,
             previewData.previewDescription,
             previewData.publicationSource,
+            userId,
             id,
           ]
         );
-      } else if (data.publicationSource !== undefined) {
-        await query('UPDATE research_posts SET publication_source = $1 WHERE id = $2', [
-          data.publicationSource || null,
-          id,
-        ]);
+      } else if (hasPublicationSourceOnlyUpdate) {
+        await client.query(
+          `UPDATE research_posts
+           SET publication_source = $1, updated_by = $2, updated_at = CURRENT_TIMESTAMP
+           WHERE id = $3`,
+          [data.publicationSource || null, userId, id]
+        );
       }
-      await syncResearchTeamMembers(id, data.teamMemberIds);
-    }
 
-    await syncPostVideos(id, userId);
+      if (table === 'research_posts') {
+        await syncResearchTeamMembers(id, data.teamMemberIds, client);
+      }
+
+      await syncPostVideos(id, userId, client);
+    });
 
     return getPostByIdOrSlug(id);
   }

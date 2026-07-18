@@ -1,8 +1,73 @@
-import { query, queryOne } from '../../config/database.js';
+import { query, queryOne, transaction } from '../../config/database.js';
 import { ApiError } from '../../shared/middleware/error.middleware.js';
 import type { InitializePaymentInput } from './payments.validation.js';
 import { startChapaCheckout, verifyChapaPayment } from './providers/chapa/chapa.service.js';
 import { resolveChapaPhone } from './providers/chapa/chapa.phone.js';
+
+type PaymentTransitionRow = {
+  id: string;
+  campaign_id: string | null;
+  donation_type: string;
+  amount: string;
+  currency: string;
+};
+
+interface ApplyPaymentTransitionInput {
+  txRef: string;
+  status: string;
+  isSuccess: boolean;
+  providerPayload: unknown;
+  providerReference?: string | null;
+}
+
+async function applyCampaignDonationSuccess(
+  client: { query: (text: string, params?: unknown[]) => Promise<{ rows: unknown[] }> },
+  row: PaymentTransitionRow
+) {
+  if (!row.campaign_id || row.donation_type !== 'campaign') return;
+
+  // Campaign raised totals are derived from successful payment_transactions.
+  // Touch the campaign row in the same transaction so downstream caches refresh exactly once.
+  await client.query(
+    `UPDATE campaigns
+     SET updated_at = CURRENT_TIMESTAMP
+     WHERE id = $1`,
+    [row.campaign_id]
+  );
+}
+
+async function applyPaymentStatusTransition(input: ApplyPaymentTransitionInput) {
+  return transaction(async (client) => {
+    const updated = await client.query(
+      `UPDATE payment_transactions
+       SET status = $1,
+           provider_reference = COALESCE($2, provider_reference),
+           provider_payload = $3::jsonb,
+           paid_at = CASE WHEN $4 THEN CURRENT_TIMESTAMP ELSE paid_at END,
+           updated_at = CURRENT_TIMESTAMP
+       WHERE tx_ref = $5 AND status != 'success'
+       RETURNING id, campaign_id, donation_type, amount::text, currency`,
+      [
+        input.status,
+        input.providerReference ?? null,
+        JSON.stringify(input.providerPayload),
+        input.isSuccess,
+        input.txRef,
+      ]
+    );
+
+    const row = updated.rows[0] as PaymentTransitionRow | undefined;
+    if (!row) {
+      return { transitioned: false as const };
+    }
+
+    if (input.isSuccess) {
+      await applyCampaignDonationSuccess(client, row);
+    }
+
+    return { transitioned: true as const, row };
+  });
+}
 
 export async function createPaymentIntent(input: InitializePaymentInput) {
   const id = `pay-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
@@ -92,23 +157,13 @@ export async function verifyAndUpdatePayment(txRef: string) {
 
   const isSuccess = status === 'success';
 
-  const updated = await query<{ id: string }>(
-    `UPDATE payment_transactions
-     SET status = $1,
-         provider_reference = $2,
-         provider_payload = $3::jsonb,
-         paid_at = CASE WHEN $4 THEN CURRENT_TIMESTAMP ELSE paid_at END,
-         updated_at = CURRENT_TIMESTAMP
-     WHERE tx_ref = $5 AND status != 'success'
-     RETURNING id`,
-    [
-      status,
-      verification.data?.reference || null,
-      JSON.stringify(verification.data || verification),
-      isSuccess,
-      txRef,
-    ]
-  );
+  await applyPaymentStatusTransition({
+    txRef,
+    status,
+    isSuccess,
+    providerPayload: verification.data || verification,
+    providerReference: verification.data?.reference || null,
+  });
 
   return getPaymentByTxRef(txRef);
 }
@@ -132,16 +187,12 @@ export async function handleChapaWebhook(txRef: string, status: string, payload:
 
   const isSuccess = normalized === 'success';
 
-  const updated = await query<{ id: string }>(
-    `UPDATE payment_transactions
-     SET status = $1,
-         provider_payload = $2::jsonb,
-         paid_at = CASE WHEN $3 THEN CURRENT_TIMESTAMP ELSE paid_at END,
-         updated_at = CURRENT_TIMESTAMP
-     WHERE tx_ref = $4 AND status != 'success'
-     RETURNING id`,
-    [normalized, JSON.stringify(payload), isSuccess, txRef]
-  );
+  await applyPaymentStatusTransition({
+    txRef,
+    status: normalized,
+    isSuccess,
+    providerPayload: payload,
+  });
 
   return getPaymentByTxRef(txRef);
 }

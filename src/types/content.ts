@@ -335,7 +335,7 @@ export interface SiteSettings {
   values: string[];
   aboutPage: AboutPageConfig;
   contactPage: ContactPageConfig;
-  homePage: HomePageImagesConfig;
+  homePage: Partial<HomePageImagesConfig>;
 }
 
 export interface AdminUser {

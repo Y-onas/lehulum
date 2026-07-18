@@ -126,7 +126,10 @@ export default function Dashboard() {
   ).length;
   const activeCampaigns = campaigns.filter((c) => c.status === 'active').length;
   const totalDonations = campaigns.reduce(
-    (sum, c) => sum + asNumber(c.raised_amount ?? c.raised_amount_manual),
+    (sum, c) => {
+      const derived = asNumber(c.raised_amount);
+      return sum + (derived > 0 ? derived : asNumber(c.raised_amount_manual));
+    },
     0
   );
   const newInquiries = contacts.filter((c) => c.status === 'new').length;

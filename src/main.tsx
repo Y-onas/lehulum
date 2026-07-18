@@ -1,5 +1,5 @@
 import { createRoot } from 'react-dom/client';
-import { BrowserRouter, Navigate, Routes, Route, useLocation } from 'react-router';
+import { BrowserRouter, Routes, Route } from 'react-router';
 import { ClerkProvider } from '@clerk/clerk-react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Toaster } from 'sonner';
@@ -17,6 +17,7 @@ import WorkDetailPage from './pages/WorkDetailPage.tsx';
 import CampaignsPage from './pages/CampaignsPage.tsx';
 import CampaignDetailPage from './pages/CampaignDetailPage.tsx';
 import DonateCheckoutPage from './pages/DonateCheckoutPage.tsx';
+import DonateCheckoutRedirect from './components/donate/DonateCheckoutRedirect.tsx';
 import DonateSuccessPage from './pages/DonateSuccessPage.tsx';
 import DonateCallbackPage from './pages/DonateCallbackPage.tsx';
 import StoriesPage from './pages/StoriesPage.tsx';
@@ -83,11 +84,6 @@ import ResearchAdmin from './pages/admin/ResearchAdmin.tsx';
 import ResearchEditor from './pages/admin/ResearchEditor.tsx';
 import TeamMemberResearchPage from './pages/TeamMemberResearchPage.tsx';
 import StoryTypes from './pages/admin/StoryTypes.tsx';
-
-function DonateCheckoutRedirect() {
-  const location = useLocation();
-  return <Navigate to={`/donate${location.search}`} replace />;
-}
 
 const clerkPubKey = import.meta.env.VITE_CLERK_PUBLISHABLE_KEY;
 const queryClient = new QueryClient({

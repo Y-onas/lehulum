@@ -98,7 +98,6 @@ export default function ResearchCard({ post, compact = false }: ResearchCardProp
 
   useEffect(() => {
     if (manualImageUrl || !post.publicationUrl) {
-      setFetchedPreview((current) => ({ ...current, loading: false }));
       return;
     }
 

@@ -179,14 +179,26 @@ export interface SocialLinkInput {
   url: string;
 }
 
-export function validateSocialLinks(links: SocialLinkInput[]): Record<string, string> {
+export function validateSocialLinks(
+  links: SocialLinkInput[],
+  options?: { allowEmptyUrls?: boolean }
+): Record<string, string> {
   const errors: Record<string, string> = {};
+  const allowEmptyUrls = options?.allowEmptyUrls ?? false;
 
   links.forEach((link, index) => {
     const platform = link.platform.trim();
     const url = link.url.trim();
 
-    if (!url) return;
+    if (!platform && !url) return;
+
+    if (!url) {
+      if (allowEmptyUrls) return;
+      if (platform) {
+        errors[`socialLinks.${index}.url`] = 'Enter a URL for this platform or clear the row.';
+      }
+      return;
+    }
 
     if (!platform) {
       errors[`socialLinks.${index}.platform`] = 'Enter a platform name (e.g. LinkedIn).';

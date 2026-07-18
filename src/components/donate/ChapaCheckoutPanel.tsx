@@ -1,5 +1,4 @@
-import { useState } from 'react';
-import { CreditCard, Lock, Smartphone } from 'lucide-react';
+import { Lock } from 'lucide-react';
 
 type DonorFields = {
   firstName: string;
@@ -14,8 +13,6 @@ type CheckoutSummary = {
   description?: string;
   total: number;
 };
-
-type PaymentMethod = 'mobile' | 'card';
 
 interface ChapaCheckoutPanelProps {
   summary: CheckoutSummary | null;
@@ -67,8 +64,6 @@ export default function ChapaCheckoutPanel({
   onSubmit,
   embedded = false,
 }: ChapaCheckoutPanelProps) {
-  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('mobile');
-
   if (!summary) {
     return (
       <div className="flex h-full min-h-[320px] flex-col items-center justify-center rounded-2xl border border-dashed border-gray-200 bg-gray-50 px-6 py-12 text-center">
@@ -85,7 +80,10 @@ export default function ChapaCheckoutPanel({
       {!embedded && (
         <div>
           <p className="text-[10px] font-medium uppercase tracking-[0.18em] text-gray-400">Secure checkout</p>
-          <h2 className="mt-1 text-xl font-semibold text-gray-900">Choose a payment method</h2>
+          <h2 className="mt-1 text-xl font-semibold text-gray-900">Your details</h2>
+          <p className="mt-1 text-sm text-gray-500">
+            Mobile money, bank transfer, and card options are available on the Chapa payment page.
+          </p>
         </div>
       )}
 
@@ -104,45 +102,6 @@ export default function ChapaCheckoutPanel({
             <p className="text-2xl font-bold text-gray-900">{summary.total.toLocaleString()} ETB</p>
           </div>
         </div>
-      </div>
-
-      <div className="space-y-2.5">
-        <label className="block text-sm font-medium text-gray-800">Payment method</label>
-        <button
-          type="button"
-          onClick={() => setPaymentMethod('mobile')}
-          className={`flex w-full items-center gap-3 rounded-2xl border-2 px-3 py-2.5 text-left transition-all ${
-            paymentMethod === 'mobile'
-              ? 'border-[#00A651] bg-[#00A651]/5 shadow-sm'
-              : 'border-gray-200 hover:border-gray-300'
-          }`}
-        >
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#00A651]/10 text-[#00A651]">
-            <Smartphone size={18} />
-          </div>
-          <div className="min-w-0 flex-1">
-            <p className="text-sm font-semibold text-gray-900">Mobile money & bank transfer</p>
-            <p className="text-xs text-gray-500">Telebirr, CBE Birr, Ebirr, M-Pesa via Chapa</p>
-          </div>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setPaymentMethod('card')}
-          className={`flex w-full items-center gap-3 rounded-2xl border-2 px-3 py-2.5 text-left transition-all ${
-            paymentMethod === 'card'
-              ? 'border-[#00A651] bg-[#00A651]/5 shadow-sm'
-              : 'border-gray-200 hover:border-gray-300'
-          }`}
-        >
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#00A651]/10 text-[#00A651]">
-            <CreditCard size={18} />
-          </div>
-          <div className="min-w-0 flex-1">
-            <p className="text-sm font-semibold text-gray-900">Debit or credit card</p>
-            <p className="text-xs text-gray-500">Local and international cards</p>
-          </div>
-        </button>
       </div>
 
       <div className="space-y-2.5">

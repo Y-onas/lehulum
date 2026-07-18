@@ -11,12 +11,18 @@ import {
   type AdminPaymentRow,
 } from '@/lib/payments/admin';
 
+const PAGE_SIZE = 50;
+
 export default function Donations() {
   const api = useAdminAPI();
   const [donations, setDonations] = useState<AdminPaymentRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState('all');
+  const [page, setPage] = useState(1);
+  const [total, setTotal] = useState(0);
+
+  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
   useEffect(() => {
     let cancelled = false;
@@ -24,7 +30,11 @@ export default function Donations() {
     async function loadDonations() {
       try {
         setLoading(true);
-        const params = new URLSearchParams({ limit: '200', donationType: 'campaign' });
+        const params = new URLSearchParams({
+          limit: String(PAGE_SIZE),
+          offset: String((page - 1) * PAGE_SIZE),
+          donationType: 'campaign',
+        });
         if (filter !== 'all') params.set('status', filter);
         const response = await api.get<{
           success: boolean;
@@ -32,11 +42,13 @@ export default function Donations() {
         }>(`/payments/manage?${params.toString()}`);
         if (!cancelled) {
           setDonations(Array.isArray(response.data?.items) ? response.data.items : []);
+          setTotal(response.data?.total ?? 0);
         }
       } catch (error: unknown) {
         if (!cancelled) {
           toast.error(error instanceof Error ? error.message : 'Failed to load donations');
           setDonations([]);
+          setTotal(0);
         }
       } finally {
         if (!cancelled) setLoading(false);
@@ -48,7 +60,7 @@ export default function Donations() {
     return () => {
       cancelled = true;
     };
-  }, [api, filter]);
+  }, [api, filter, page]);
 
   const filtered = useMemo(() => {
     const term = search.trim().toLowerCase();
@@ -69,6 +81,13 @@ export default function Donations() {
     });
   }, [donations, search]);
 
+  const pageLabel = useMemo(() => {
+    if (total === 0) return 'No records';
+    const start = (page - 1) * PAGE_SIZE + 1;
+    const end = Math.min(page * PAGE_SIZE, total);
+    return `${start}-${end} of ${total}`;
+  }, [page, total]);
+
   return (
     <div className="p-4 lg:p-6 max-w-6xl">
       <PageHeader
@@ -86,7 +105,10 @@ export default function Donations() {
         />
         <select
           value={filter}
-          onChange={(e) => setFilter(e.target.value)}
+          onChange={(e) => {
+            setFilter(e.target.value);
+            setPage(1);
+          }}
           className="px-3 py-1.5 bg-white border border-gray-200 rounded-md text-[12px] outline-none focus:border-brand-yellow"
         >
           <option value="all">All Status</option>
@@ -144,6 +166,33 @@ export default function Donations() {
           </table>
         )}
       </div>
+
+      {!loading && totalPages > 1 && (
+        <div className="flex items-center justify-between mt-4 text-[12px] text-gray-500">
+          <span>{pageLabel}</span>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setPage((current) => Math.max(1, current - 1))}
+              disabled={page <= 1}
+              className="px-3 py-1.5 border border-gray-200 rounded-md hover:bg-gray-50 disabled:opacity-50"
+            >
+              Previous
+            </button>
+            <span>
+              Page {page} of {totalPages}
+            </span>
+            <button
+              type="button"
+              onClick={() => setPage((current) => Math.min(totalPages, current + 1))}
+              disabled={page >= totalPages}
+              className="px-3 py-1.5 border border-gray-200 rounded-md hover:bg-gray-50 disabled:opacity-50"
+            >
+              Next
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

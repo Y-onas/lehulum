@@ -6,11 +6,12 @@ import SettingsTabs from '@/components/admin/shared/SettingsTabs';
 import { useAdminAPI } from '@/lib/api-client';
 import { validateSocialLinks, type SocialLinkInput } from '@/lib/api-errors';
 import { getSocialPlatformLabel, mergeSocialLinkRows, socialLinksToRecord } from '@/lib/socialLinks';
+import type { SiteSettingsGetResponse } from '@/lib/siteSettingsApi';
 import { useCMS } from '@/contexts/CMSContext';
 
 export default function Settings() {
   const api = useAdminAPI();
-  const { refresh } = useCMS();
+  const { store, refresh } = useCMS();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [socialLinks, setSocialLinks] = useState<SocialLinkInput[]>([]);
@@ -20,7 +21,7 @@ export default function Settings() {
     const loadSettings = async () => {
       setLoading(true);
       try {
-        const response = await api.get<{ success: boolean; data: any }>('/site-settings');
+        const response = await api.get<SiteSettingsGetResponse>('/site-settings');
         setSocialLinks(mergeSocialLinkRows(response.data?.social_links));
       } catch (error: unknown) {
         toast.error(error instanceof Error ? error.message : 'Could not load settings');
@@ -33,7 +34,7 @@ export default function Settings() {
   }, [api]);
 
   const handleSave = async () => {
-    const nextErrors = validateSocialLinks(socialLinks);
+    const nextErrors = validateSocialLinks(socialLinks, { allowEmptyUrls: true });
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length > 0) {
       toast.error('Fix the social link URLs before saving');
@@ -45,6 +46,7 @@ export default function Settings() {
       await api.patch('/site-settings', {
         socialLinks: socialLinksToRecord(socialLinks),
       });
+      await store.fetchFromApi();
       refresh();
       toast.success('Social links saved');
     } catch (error: unknown) {

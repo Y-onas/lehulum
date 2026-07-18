@@ -7,10 +7,7 @@ import {
   DEFAULT_CONTACT_PAGE_CONFIG,
   mergeContactPageConfig,
 } from './contact-page.defaults.js';
-import {
-  DEFAULT_HOME_PAGE_CONFIG,
-  mergeHomePageConfig,
-} from './home-page.defaults.js';
+import { mergeHomePageConfig } from './home-page.defaults.js';
 import { invalidateExchangeRateCache } from '../payments/exchange-rate.service.js';
 import {
   mergeFooterLinks,

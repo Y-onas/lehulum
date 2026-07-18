@@ -12,6 +12,7 @@ import {
   mergeFooterMarqueeWords,
   type FooterLinkRow,
 } from '@/lib/footerDefaults';
+import type { SiteSettingsApiData, SiteSettingsGetResponse } from '@/lib/siteSettingsApi';
 
 interface FooterFormState {
   footerText: string;
@@ -19,7 +20,7 @@ interface FooterFormState {
   footerMarqueeWords: string[];
 }
 
-function mapApiToForm(data: any): FooterFormState {
+function mapApiToForm(data: SiteSettingsApiData): FooterFormState {
   return {
     footerText: data.footer_text || '',
     footerLinks: mergeFooterLinks(data.footer_links),
@@ -47,7 +48,7 @@ export default function SettingsFooter() {
     async function load() {
       try {
         setLoading(true);
-        const response = await api.get<{ success: boolean; data: any }>('/site-settings');
+        const response = await api.get<SiteSettingsGetResponse>('/site-settings');
         if (!cancelled) setForm(mapApiToForm(response.data));
       } catch (error: unknown) {
         if (!cancelled) {

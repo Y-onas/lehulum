@@ -80,7 +80,7 @@ export function resolveCheckoutSummary(
   if (tab === 'donation') {
     const amount = Number(searchParams.get('amount'));
     const frequency = searchParams.get('frequency') === 'monthly' ? 'monthly' : 'one-time';
-    if (!amount || amount <= 0) return null;
+    if (!Number.isFinite(amount) || amount <= 0) return null;
 
     return {
       type: 'General donation',
@@ -112,7 +112,7 @@ export function resolveCheckoutSummary(
   if (tab === 'campaign') {
     const campaignId = searchParams.get('campaignId');
     const campaignAmount = Number(searchParams.get('campaignAmount'));
-    if (!campaignId || !campaignAmount || campaignAmount <= 0) return null;
+    if (!campaignId || !Number.isFinite(campaignAmount) || campaignAmount <= 0) return null;
 
     const campaign = ctx.campaigns.find((c) => c.id === campaignId);
     if (!campaign) return null;

@@ -22,7 +22,7 @@ import { mergeAboutPageConfig } from '@/lib/aboutPageDefaults';
 import { mergeContactPageConfig } from '@/lib/contactPageDefaults';
 import {
   DEFAULT_HOME_PAGE_IMAGES,
-  mergeHomePageConfig,
+  normalizeHomePageConfig,
   pickHomePageImagesForStore,
 } from '@/lib/homePageImages';
 import { mergeFooterLinks, mergeFooterMarqueeWords } from '@/lib/footerDefaults';
@@ -211,7 +211,13 @@ function mapCampaign(campaign: any): Campaign {
     description: campaign.description || campaign.summary || '',
     heroImage: campaign.hero_image_url || campaign.heroImage || DEFAULT_CAMPAIGN_HERO,
     goalAmount: Number(campaign.goal_amount ?? campaign.goalAmount ?? campaign.goal ?? 0),
-    raisedAmount: Number(campaign.raised_amount ?? 0),
+    raisedAmount: Number(
+      campaign.raised_amount ??
+        campaign.raised_amount_manual ??
+        campaign.raisedAmount ??
+        campaign.raised ??
+        0
+    ),
     currency: campaign.currency || 'ETB',
     startDate: campaign.start_date || campaign.startDate || '',
     endDate: campaign.end_date || campaign.endDate || undefined,
@@ -443,7 +449,7 @@ export class ContentStore {
       const defaults = emptyCMSData.siteSettings;
       const aboutPage = mergeAboutPageConfig(settingsRes.data.about_page_config);
       const contactPage = mergeContactPageConfig(settingsRes.data.contact_page_config);
-      const homePage = mergeHomePageConfig(settingsRes.data.home_page_config);
+      const homePageOverrides = normalizeHomePageConfig(settingsRes.data.home_page_config);
       this.data = migrateLegacyImagePaths({
         siteSettings: {
           orgName: settingsRes.data.organization_name || defaults.orgName,
@@ -481,7 +487,7 @@ export class ContentStore {
           footerText: settingsRes.data.footer_text || '',
           aboutPage,
           contactPage,
-          homePage,
+          homePage: homePageOverrides,
         },
         campaigns: campaigns.map((campaign: any) => ({
           ...mapCampaign(campaign),
@@ -548,7 +554,7 @@ export class ContentStore {
           aboutHeading: aboutPage.storyHeading || this.data.homepage.aboutHeading,
           aboutBody: aboutPage.aboutBody || this.data.homepage.aboutBody,
           aboutImage: aboutPage.aboutImage?.trim() || '',
-          ...pickHomePageImagesForStore(homePage),
+          ...pickHomePageImagesForStore(homePageOverrides),
           faqItems,
           partners,
         },
@@ -599,9 +605,14 @@ export class ContentStore {
   updateSiteSettings(settings: Partial<SiteSettings>) {
     this.data.siteSettings = { ...this.data.siteSettings, ...settings };
     if (settings.homePage) {
+      const homePageOverrides = normalizeHomePageConfig(settings.homePage);
+      this.data.siteSettings.homePage = {
+        ...this.data.siteSettings.homePage,
+        ...homePageOverrides,
+      };
       this.data.homepage = {
         ...this.data.homepage,
-        ...pickHomePageImagesForStore(mergeHomePageConfig(settings.homePage)),
+        ...pickHomePageImagesForStore(homePageOverrides),
       };
     }
     this.persist();

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Download, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 import PageHeader from '@/components/admin/shared/PageHeader';
@@ -36,50 +36,58 @@ export default function AuditLog() {
   const [pagination, setPagination] = useState({ total: 0, totalPages: 1, limit: 50 });
 
   useEffect(() => {
-    const timer = window.setTimeout(() => setDebouncedSearch(search.trim()), 300);
+    const timer = window.setTimeout(() => {
+      setDebouncedSearch(search.trim());
+      setPage(1);
+    }, 300);
     return () => window.clearTimeout(timer);
   }, [search]);
 
   useEffect(() => {
-    setPage(1);
-  }, [debouncedSearch, actionFilter]);
+    let cancelled = false;
 
-  const loadEntries = useCallback(async () => {
-    try {
-      setLoading(true);
-      const params = new URLSearchParams({
-        page: String(page),
-        limit: String(pagination.limit),
-      });
-      if (actionFilter !== 'all') params.set('action', actionFilter);
-      if (debouncedSearch) params.set('search', debouncedSearch);
+    async function loadEntries() {
+      try {
+        setLoading(true);
+        const params = new URLSearchParams({
+          page: String(page),
+          limit: String(pagination.limit),
+        });
+        if (actionFilter !== 'all') params.set('action', actionFilter);
+        if (debouncedSearch) params.set('search', debouncedSearch);
 
-      const response = await api.get<{
-        success: boolean;
-        data: AuditLogRow[];
-        pagination: { total: number; totalPages: number; limit: number; page: number };
-      }>(`/audit-logs?${params.toString()}`);
+        const response = await api.get<{
+          success: boolean;
+          data: AuditLogRow[];
+          pagination: { total: number; totalPages: number; limit: number; page: number };
+        }>(`/audit-logs?${params.toString()}`);
 
-      setEntries(Array.isArray(response.data) ? response.data : []);
-      if (response.pagination) {
-        setPagination((prev) => ({
-          ...prev,
-          total: response.pagination.total,
-          totalPages: Math.max(1, response.pagination.totalPages),
-          limit: response.pagination.limit,
-        }));
+        if (cancelled) return;
+
+        setEntries(Array.isArray(response.data) ? response.data : []);
+        if (response.pagination) {
+          setPagination((prev) => ({
+            ...prev,
+            total: response.pagination.total,
+            totalPages: Math.max(1, response.pagination.totalPages),
+            limit: response.pagination.limit,
+          }));
+        }
+      } catch (error: unknown) {
+        if (cancelled) return;
+        toast.error(error instanceof Error ? error.message : 'Failed to load audit log');
+        setEntries([]);
+      } finally {
+        if (!cancelled) setLoading(false);
       }
-    } catch (error: unknown) {
-      toast.error(error instanceof Error ? error.message : 'Failed to load audit log');
-      setEntries([]);
-    } finally {
-      setLoading(false);
     }
-  }, [api, page, pagination.limit, actionFilter, debouncedSearch]);
 
-  useEffect(() => {
     void loadEntries();
-  }, [loadEntries]);
+
+    return () => {
+      cancelled = true;
+    };
+  }, [api, page, pagination.limit, actionFilter, debouncedSearch]);
 
   const pageLabel = useMemo(() => {
     if (pagination.total === 0) return 'No entries';
@@ -91,31 +99,44 @@ export default function AuditLog() {
   const handleExport = async () => {
     setExporting(true);
     try {
-      const params = new URLSearchParams({
-        page: '1',
-        limit: '100',
-      });
-      if (actionFilter !== 'all') params.set('action', actionFilter);
-      if (debouncedSearch) params.set('search', debouncedSearch);
+      const allRows: AuditLogRow[] = [];
+      const limit = 100;
+      let exportPage = 1;
+      let totalPages = 1;
 
-      const response = await api.get<{ success: boolean; data: AuditLogRow[] }>(
-        `/audit-logs?${params.toString()}`
-      );
-      const rows = Array.isArray(response.data) ? response.data : [];
+      while (exportPage <= totalPages) {
+        const params = new URLSearchParams({
+          page: String(exportPage),
+          limit: String(limit),
+        });
+        if (actionFilter !== 'all') params.set('action', actionFilter);
+        if (debouncedSearch) params.set('search', debouncedSearch);
 
-      if (rows.length === 0) {
+        const response = await api.get<{
+          success: boolean;
+          data: AuditLogRow[];
+          pagination: { total: number; totalPages: number; limit: number; page: number };
+        }>(`/audit-logs?${params.toString()}`);
+
+        const rows = Array.isArray(response.data) ? response.data : [];
+        allRows.push(...rows);
+        totalPages = Math.max(1, response.pagination?.totalPages ?? 1);
+        exportPage += 1;
+      }
+
+      if (allRows.length === 0) {
         toast.error('Nothing to export for the current filters.');
         return;
       }
 
-      const blob = new Blob([auditLogsToCsv(rows)], { type: 'text/csv;charset=utf-8;' });
+      const blob = new Blob([auditLogsToCsv(allRows)], { type: 'text/csv;charset=utf-8;' });
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = url;
       link.download = `audit-log-${new Date().toISOString().slice(0, 10)}.csv`;
       link.click();
       URL.revokeObjectURL(url);
-      toast.success(`Exported ${rows.length} entries`);
+      toast.success(`Exported ${allRows.length} entries`);
     } catch (error: unknown) {
       toast.error(error instanceof Error ? error.message : 'Export failed');
     } finally {
@@ -151,7 +172,10 @@ export default function AuditLog() {
         />
         <select
           value={actionFilter}
-          onChange={(e) => setActionFilter(e.target.value)}
+          onChange={(e) => {
+            setActionFilter(e.target.value);
+            setPage(1);
+          }}
           className="px-3 py-1.5 bg-white border border-gray-200 rounded-md text-[12px] outline-none focus:border-brand-yellow"
         >
           {ACTION_FILTER_OPTIONS.map((option) => (

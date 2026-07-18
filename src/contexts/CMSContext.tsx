@@ -23,8 +23,15 @@ export function CMSProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const unsub = contentStore.subscribe(refresh);
 
+    let syncInFlight: Promise<boolean> | null = null;
+
     const syncFromApi = () => {
-      contentStore.fetchFromApi().finally(() => setLoading(false));
+      if (syncInFlight) return;
+
+      syncInFlight = contentStore.fetchFromApi().finally(() => {
+        syncInFlight = null;
+        setLoading(false);
+      });
     };
 
     syncFromApi();

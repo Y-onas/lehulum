@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { useCampaigns, useDonationPackages } from '@/contexts/CMSContext';
 import { getEnvUsdToEtbRate, toChapaChargeAmount } from '@/lib/currency';
@@ -15,9 +15,15 @@ export function useDonateSelection(options?: { syncUrl?: boolean; campaignSlug?:
   const campaignSlugFromUrl = options?.campaignSlug ?? null;
 
   const [searchParams, setSearchParams] = useSearchParams();
-  const campaigns = useCampaigns().filter((c) => c.active && !c.completed);
+  const allCampaigns = useCampaigns();
+  const campaigns = useMemo(
+    () => allCampaigns.filter((c) => c.active && !c.completed),
+    [allCampaigns]
+  );
+  const campaignIds = useMemo(() => campaigns.map((c) => c.id).join(','), [campaigns]);
   const packages = useDonationPackages();
-  const [usdToEtbRate, setUsdToEtbRate] = useState(getEnvUsdToEtbRate());
+  const appliedSlugRef = useRef<string | null>(null);
+  const usdToEtbRate = getEnvUsdToEtbRate();
 
   const activeTab = (searchParams.get('tab') ||
     (campaignSlugFromUrl ? 'campaign' : 'donation')) as DonateCheckoutTab;
@@ -38,24 +44,28 @@ export function useDonateSelection(options?: { syncUrl?: boolean; campaignSlug?:
   );
 
   useEffect(() => {
-    const rate = getEnvUsdToEtbRate();
-    if (rate > 0) setUsdToEtbRate(rate);
-  }, []);
-
-  useEffect(() => {
-    if (campaignSlugFromUrl) {
-      const campaign = campaigns.find((c) => c.slug === campaignSlugFromUrl);
-      if (campaign) setSelectedCampaignId(campaign.id);
+    if (!campaignSlugFromUrl) {
+      appliedSlugRef.current = null;
       return;
     }
 
-    if (activeTab === 'campaign' && campaigns.length > 0) {
-      setSelectedCampaignId((current) => {
-        if (current && campaigns.some((c) => c.id === current)) return current;
-        return campaigns[0].id;
-      });
-    }
-  }, [campaignSlugFromUrl, campaigns, activeTab]);
+    if (appliedSlugRef.current === campaignSlugFromUrl) return;
+
+    const campaign = campaigns.find((c) => c.slug === campaignSlugFromUrl);
+    if (!campaign) return;
+
+    setSelectedCampaignId(campaign.id);
+    appliedSlugRef.current = campaignSlugFromUrl;
+  }, [campaignSlugFromUrl, campaignIds, campaigns]);
+
+  useEffect(() => {
+    if (campaignSlugFromUrl || activeTab !== 'campaign' || campaigns.length === 0) return;
+
+    setSelectedCampaignId((current) => {
+      if (current && campaigns.some((c) => c.id === current)) return current;
+      return campaigns[0].id;
+    });
+  }, [campaignSlugFromUrl, activeTab, campaignIds, campaigns]);
 
   const summary = useMemo(() => {
     if (activeTab === 'donation') {
