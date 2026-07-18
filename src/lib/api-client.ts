@@ -6,6 +6,7 @@
 import { useMemo } from 'react';
 import { useAuth } from '@clerk/clerk-react';
 import { ApiValidationError } from '@/lib/api-errors';
+import { getAdminAuthToken } from '@/lib/adminAuthToken';
 
 const API_BASE = import.meta.env.VITE_API_URL || '/api';
 
@@ -94,23 +95,23 @@ export function useAdminAPI() {
   return useMemo(
     () => ({
       get: async <T,>(endpoint: string) => {
-        const token = await getToken();
+        const token = await getAdminAuthToken(getToken);
         return adminAPI.get<T>(endpoint, token || undefined);
       },
       post: async <T,>(endpoint: string, data: any) => {
-        const token = await getToken();
+        const token = await getAdminAuthToken(getToken);
         return adminAPI.post<T>(endpoint, data, token || undefined);
       },
       put: async <T,>(endpoint: string, data: any) => {
-        const token = await getToken();
+        const token = await getAdminAuthToken(getToken);
         return adminAPI.put<T>(endpoint, data, token || undefined);
       },
       patch: async <T,>(endpoint: string, data: any) => {
-        const token = await getToken();
+        const token = await getAdminAuthToken(getToken);
         return adminAPI.patch<T>(endpoint, data, token || undefined);
       },
       delete: async <T,>(endpoint: string) => {
-        const token = await getToken();
+        const token = await getAdminAuthToken(getToken);
         return adminAPI.delete<T>(endpoint, token || undefined);
       },
     }),

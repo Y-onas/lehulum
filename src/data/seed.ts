@@ -1,5 +1,8 @@
 import type { CMSData } from '@/types/content';
-import { CONSULTATIONS_COMPLETED_IMAGE, PATIENTS_SCREENED_IMAGE } from '@/lib/homepageDefaults';
+import { DEFAULT_HOME_PAGE_IMAGES } from '@/lib/homePageImages';
+
+const HOME_IMAGES = DEFAULT_HOME_PAGE_IMAGES;
+const HOME_IMPACT = HOME_IMAGES.impactStatImages;
 
 const now = new Date().toISOString();
 const ts = (d: string) => new Date(d).toISOString();
@@ -154,7 +157,7 @@ export const seedData: CMSData = {
       town: 'Hawassa', region: 'Sidama', dateStarted: '2025-02-10', dateCompleted: '2025-02-14',
       projectType: 'Screening', summary: 'Five-day hearing screening mission reaching 280 patients in Hawassa.',
       description: 'Our team set up a temporary screening center at a community health post, providing audiometry, ENT consultations, and referral letters for advanced cases.',
-      heroImage: '/images/prog-1.jpg', gallery: ['/images/story-hearing-test.jpg', '/images/story_hearing_test_new.png', PATIENTS_SCREENED_IMAGE],
+      heroImage: '/images/prog-1.jpg', gallery: ['/images/story-hearing-test.jpg', '/images/story_hearing_test_new.png', HOME_IMPACT.patientsScreened],
       servicesProvided: ['Audiometry', 'ENT consultation', 'Referral coordination', 'Health education'],
       patientsScreened: 280, consultationsCompleted: 95, referralsMade: 34, proceduresSupported: 12,
       partners: ['Hawassa University Hospital', 'Sidama Health Bureau'],
@@ -193,7 +196,7 @@ export const seedData: CMSData = {
       town: 'Wolkite', region: 'Gurage', dateStarted: '2024-10-20', dateCompleted: '2024-10-25',
       projectType: 'Mixed Clinic', summary: 'Five-day ENT camp providing consultations, transport support, and referrals in Wolkite.',
       description: 'Partnering with Wolkite General Hospital, our team provided consultations for patients who faced transport barriers to Addis Ababa specialist clinics.',
-      heroImage: '/images/prog-1.jpg', gallery: [PATIENTS_SCREENED_IMAGE, '/images/blog-1.jpg'],
+      heroImage: '/images/prog-1.jpg', gallery: [HOME_IMPACT.patientsScreened, '/images/blog-1.jpg'],
       servicesProvided: ['ENT consultation', 'Transport stipends', 'Referral letters', 'Medicine distribution'],
       patientsScreened: 142, consultationsCompleted: 142, referralsMade: 38, proceduresSupported: 0,
       partners: ['Wolkite General Hospital', 'Gurage Zone Health Bureau'],
@@ -219,7 +222,7 @@ export const seedData: CMSData = {
       town: 'Butajira', region: 'Gurage', dateStarted: '2024-10-10', dateCompleted: '2024-10-18',
       projectType: 'Emergency Response', summary: 'Emergency ENT intervention for cluster of acute ear infections in school children.',
       description: 'Rapid deployment in response to reported cluster of otitis media cases. Team provided immediate consultations, antibiotic treatment, and coordinated follow-up care through local health center.',
-      heroImage: '/images/prog-3.jpg', gallery: ['/images/blog-2.jpg', CONSULTATIONS_COMPLETED_IMAGE],
+      heroImage: '/images/prog-3.jpg', gallery: ['/images/blog-2.jpg', HOME_IMPACT.consultationsCompleted],
       servicesProvided: ['Emergency consultation', 'Antibiotic treatment', 'Ear care education', 'Follow-up coordination'],
       patientsScreened: 85, consultationsCompleted: 65, referralsMade: 4, proceduresSupported: 0,
       partners: ['Butajira Health Center', 'Gurage Zone Health Bureau'],
@@ -491,7 +494,7 @@ export const seedData: CMSData = {
   homepage: {
     heroHeadline: 'Access to Excellence for Every Community',
     heroSubtitle: 'African for African — your support powers life-changing outreach, screening, consultations, and specialist care in underserved communities.',
-    heroImage: '/images/hero image second choice.png',
+    heroImage: HOME_IMAGES.heroImage,
     heroCaption: 'African for African',
     primaryCtaLabel: 'Support Our Mission',
     primaryCtaLink: '/donate',
@@ -501,9 +504,9 @@ export const seedData: CMSData = {
     aboutBody: 'Lehulum Pan-African Health Support brings ear, nose, and throat specialist care to African communities where the nearest ENT doctor may be hours — or days — away. Through mobile clinics, screening missions, and surgical camps, we bridge the gap between need and care.',
     aboutImage: '/images/hero_about_new.png',
     impactStats: [
-      { id: 's1', number: '2,400+', label: 'Patients Screened', description: 'Across mobile clinics and screening missions.', image: PATIENTS_SCREENED_IMAGE },
-      { id: 's2', number: '25+', label: 'Towns Reached', description: 'Communities across Africa served.', image: '/images/impact-2.jpg' },
-      { id: 's3', number: '680+', label: 'Consultations Completed', description: 'Specialist ENT consultations delivered.', image: CONSULTATIONS_COMPLETED_IMAGE },
+      { id: 's1', number: '2,400+', label: 'Patients Screened', description: 'Across mobile clinics and screening missions.', image: HOME_IMPACT.patientsScreened },
+      { id: 's2', number: '25+', label: 'Towns Reached', description: 'Communities across Africa served.', image: HOME_IMPACT.communitiesReached },
+      { id: 's3', number: '680+', label: 'Consultations Completed', description: 'Specialist ENT consultations delivered.', image: HOME_IMPACT.consultationsCompleted },
     ],
     featuredCampaignIds: ['c1', 'c2', 'c5'],
     featuredStoryIds: ['a1', 'a7', 'a5'],
@@ -513,7 +516,9 @@ export const seedData: CMSData = {
     featuredStoryHighlightId: 'a5',
     donationCtaHeadline: 'African for African Access to Excellence',
     donationCtaBody: 'Every donation funds real ENT care — consultations, medicine, hearing tests, and outreach days in communities that need it most.',
-    donationCtaImage: '/images/cta-left.jpg',
+    donationCtaImage: HOME_IMAGES.donationCtaImage,
+    ctaEquipmentImage: HOME_IMAGES.ctaEquipmentImage,
+    howToHelpCardImages: [...HOME_IMAGES.howToHelpCardImages],
     faqItems: [
       { id: 'f1', question: 'What is ENT care?', answer: 'ENT (Ear, Nose, and Throat) care covers conditions affecting hearing, balance, sinuses, throat, and related areas. Our outreach brings specialist ENT services to communities without local access.' },
       { id: 'f2', question: 'How are donations used?', answer: 'Donations directly fund mobile clinics, hearing tests, medicine, transport for patients, hearing aids, and full outreach campaign days. We publish field reports for transparency.' },
@@ -552,6 +557,7 @@ export const seedData: CMSData = {
       { label: 'Privacy Policy', href: '/contact' },
       { label: 'Terms', href: '/contact' },
     ],
+    footerText: '',
     mission: 'To bring specialist ENT care to underserved communities across Africa, with dignity, transparency, and medical excellence.',
     vision: 'An Africa where no person suffers from untreated ear, nose, or throat conditions due to distance, cost, or lack of specialists.',
     aboutHistory: 'Lehulum Pan-African Health Support was founded by African health professionals who witnessed firsthand how ENT conditions — especially hearing loss — go untreated in rural and peri-urban communities. What began as occasional screening trips has grown into mobile clinics, surgical camps, and training programs across multiple regions.',
@@ -586,6 +592,7 @@ export const seedData: CMSData = {
       infoNote:
         'For media or patient story inquiries, please include "Media" in your message so we can route it to the right team.',
     },
+    homePage: { ...HOME_IMAGES },
   },
 
   contactSubmissions: [],

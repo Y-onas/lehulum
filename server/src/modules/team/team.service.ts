@@ -138,9 +138,9 @@ export async function createTeamMember(data: any) {
 
       id, data.name, slug, data.role || null, data.specialty || null,
 
-      data.bio || null, data.imageId || null, data.email || null,
+      data.bio || null, data.imageId || null, data.email,
 
-      data.phone || null, departmentName, departmentId, data.qualifications || null,
+      data.phone?.trim() ? data.phone.trim() : null, departmentName, departmentId, data.qualifications || null,
 
       data.yearsExperience ?? null, data.featured || false,
 
@@ -221,23 +221,18 @@ export async function updateTeamMember(id: string, data: any) {
     const camelField = field.replace(/_([a-z])/g, (_, letter) => letter.toUpperCase());
 
     if (data[camelField] !== undefined) {
-
       if (field === 'social_links') {
-
         fields.push(`${field} = $${paramIndex}`);
-
         params.push(JSON.stringify(data[camelField]));
-
       } else {
-
         fields.push(`${field} = $${paramIndex}`);
-
-        params.push(data[camelField]);
-
+        const value =
+          field === 'phone' && (data[camelField] === '' || data[camelField] === null)
+            ? null
+            : data[camelField];
+        params.push(value);
       }
-
       paramIndex++;
-
     }
 
   }

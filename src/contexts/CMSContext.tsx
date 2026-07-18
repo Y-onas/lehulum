@@ -22,8 +22,24 @@ export function CMSProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const unsub = contentStore.subscribe(refresh);
-    contentStore.fetchFromApi().finally(() => setLoading(false));
-    return () => { unsub(); };
+
+    const syncFromApi = () => {
+      contentStore.fetchFromApi().finally(() => setLoading(false));
+    };
+
+    syncFromApi();
+
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        syncFromApi();
+      }
+    };
+
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    return () => {
+      unsub();
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+    };
   }, []);
 
   const value = useMemo(

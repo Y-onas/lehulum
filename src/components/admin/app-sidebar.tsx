@@ -40,6 +40,7 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
 } from "@/components/ui/sidebar";
+import { isAdminSidebarItemVisible } from "@/config/adminSidebarVisibility";
 
 type Item = { title: string; url: string; icon: React.ComponentType<{ className?: string }> };
 
@@ -133,14 +134,18 @@ export function AppSidebar() {
       </SidebarHeader>
 
       <SidebarContent className="px-2">
-        {groups.map((g) => (
+        {groups.map((g) => {
+          const visibleItems = g.items.filter((item) => isAdminSidebarItemVisible(item.url));
+          if (visibleItems.length === 0) return null;
+
+          return (
           <SidebarGroup key={g.label}>
             <SidebarGroupLabel className="text-[10px] font-mono uppercase tracking-widest text-muted-foreground/80">
               {g.label}
             </SidebarGroupLabel>
             <SidebarGroupContent>
               <SidebarMenu>
-                {g.items.map((item) => (
+                {visibleItems.map((item) => (
                   <SidebarMenuItem key={item.url}>
                     <SidebarMenuButton asChild isActive={isActive(item.url)} tooltip={item.title}>
                       <Link to={item.url} className="text-sm">
@@ -153,7 +158,8 @@ export function AppSidebar() {
               </SidebarMenu>
             </SidebarGroupContent>
           </SidebarGroup>
-        ))}
+          );
+        })}
       </SidebarContent>
 
       <SidebarFooter className="border-t border-sidebar-border">

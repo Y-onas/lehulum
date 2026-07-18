@@ -76,7 +76,7 @@ export default function Testimonials() {
   return (
     <section ref={sectionRef} className="py-24 md:py-32 bg-[#050505] relative overflow-hidden">
       <div className="absolute inset-0">
-        <OptimizedImage src="/images/testimonial-bg.jpg" alt="" width={1920} className="w-full h-full object-cover opacity-20" />
+        <OptimizedImage src="/images/testimonial-bg.webp" alt="" width={1920} className="w-full h-full object-cover opacity-20" />
       </div>
       <div className="section-container relative z-10">
         <div className="testimonials-header mb-12">

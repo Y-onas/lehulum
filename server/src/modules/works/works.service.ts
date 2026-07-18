@@ -133,6 +133,7 @@ export async function createWork(data: any, createdBy: string) {
     if (data.linkedVideos !== undefined) {
       const videoIds = await syncLinkedVideos(data.linkedVideos, {
         title: data.title,
+        category: 'work',
         locationId: data.locationId || null,
         published: isPublishedWorkStatus(data.status || 'active'),
         createdBy,
@@ -207,6 +208,7 @@ export async function updateWork(id: string, data: any, updatedBy: string) {
 
       const videoIds = await syncLinkedVideos(data.linkedVideos, {
         title: data.title || meta?.title,
+        category: 'work',
         locationId: data.locationId ?? meta?.location_id ?? null,
         published: isPublishedWorkStatus(data.status || meta?.status),
         createdBy: updatedBy,

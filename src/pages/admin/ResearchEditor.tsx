@@ -7,6 +7,7 @@ import PageHeader from '@/components/admin/shared/PageHeader';
 import FormErrorSummary from '@/components/admin/shared/FormErrorSummary';
 import FormField, { fieldInputClass } from '@/components/admin/shared/FormField';
 import AdminFormDraftBanner from '@/components/admin/shared/AdminFormDraftBanner';
+import ImageUploader from '@/components/admin/ImageUploader';
 import { useAdminFormErrors } from '@/hooks/useAdminFormErrors';
 import { useAdminFormDraft } from '@/hooks/useAdminFormDraft';
 import { requiredField } from '@/lib/admin-form';
@@ -31,6 +32,8 @@ interface ResearchForm {
   title: string;
   publicationUrl: string;
   publicationSource: string;
+  previewImageId: string;
+  previewImageUrl: string;
   publishedDate: string;
   teamMemberIds: string[];
   status: 'draft' | 'published' | 'archived';
@@ -40,6 +43,8 @@ const EMPTY_FORM: ResearchForm = {
   title: '',
   publicationUrl: '',
   publicationSource: '',
+  previewImageId: '',
+  previewImageUrl: '',
   publishedDate: '',
   teamMemberIds: [],
   status: 'draft',
@@ -50,6 +55,8 @@ function mapApiToForm(data: any): ResearchForm {
     title: data.title || '',
     publicationUrl: data.publicationUrl || '',
     publicationSource: data.publicationSource || inferPublicationSource(data.publicationUrl),
+    previewImageId: '',
+    previewImageUrl: data.previewImageUrl || '',
     publishedDate: data.publishedDate ? String(data.publishedDate).slice(0, 10) : '',
     teamMemberIds: data.teamMemberIds || data.teamMembers?.map((m: any) => m.id) || [],
     status: data.status || 'draft',
@@ -172,6 +179,7 @@ export default function ResearchEditor() {
         title: form.title.trim(),
         publicationUrl: form.publicationUrl.trim(),
         publicationSource: form.publicationSource.trim() || inferPublicationSource(form.publicationUrl),
+        previewImageUrl: form.previewImageUrl.trim() || '',
         publishedDate: form.publishedDate || undefined,
         teamMemberIds: form.teamMemberIds,
         status: form.status,
@@ -256,6 +264,26 @@ export default function ResearchEditor() {
             onChange={(e) => handlePublicationUrlChange(e.target.value)}
             placeholder="https://www.researchgate.net/publication/..."
             className={fieldInputClass(Boolean(fieldErrors.publicationUrl), 'mt-0')}
+          />
+        </FormField>
+
+        <FormField label="Thumbnail image" htmlFor="previewImage" optional>
+          <p className="text-xs text-gray-500 mb-3">
+            Optional. Upload a cover image manually for sites like ResearchGate that block automatic
+            previews. If you add an image here, the system will not fetch one from the publication link.
+          </p>
+          <ImageUploader
+            value={form.previewImageId}
+            currentImageUrl={form.previewImageUrl || undefined}
+            onChange={(mediaId, imageUrl) => {
+              setForm((current) => ({
+                ...current,
+                previewImageId: mediaId,
+                previewImageUrl: imageUrl,
+              }));
+            }}
+            label="Research thumbnail"
+            folder="research-previews"
           />
         </FormField>
 

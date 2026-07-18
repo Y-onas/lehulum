@@ -5,6 +5,11 @@ import { requirePermission } from '../rbac/rbac.middleware.js';
 import { validateBody } from '../../shared/middleware/validate.middleware.js';
 import * as settingsService from './site-settings.service.js';
 import { logAuditAction } from '../audit-logs/audit-logs.service.js';
+import { sanitizeSocialLinksRecord } from '../../shared/social-links.js';
+
+function sanitizeSocialLinksForApi(value: Record<string, string>) {
+  return sanitizeSocialLinksRecord(value);
+}
 
 const router = Router();
 
@@ -15,9 +20,21 @@ const updateSettingsSchema = z.object({
   email: z.string().email().optional(),
   phone: z.string().max(50).optional(),
   address: z.string().optional(),
-  socialLinks: z.record(z.string(), z.string()).optional(),
+  socialLinks: z
+    .record(z.string(), z.string())
+    .optional()
+    .transform((value) => (value ? sanitizeSocialLinksForApi(value) : value)),
   youtubeChannel: z.string().max(255).optional(),
   footerText: z.string().optional(),
+  footerLinks: z
+    .array(
+      z.object({
+        label: z.string().min(1).max(200),
+        href: z.string().min(1).max(500),
+      })
+    )
+    .optional(),
+  footerMarqueeWords: z.array(z.string().min(1).max(100)).optional(),
   seoDefaults: z.record(z.string(), z.any()).optional(),
   tagline: z.string().max(500).optional(),
   motto: z.string().max(500).optional(),
@@ -56,6 +73,21 @@ const updateSettingsSchema = z.object({
       infoNote: z.string().optional(),
     })
     .optional(),
+  homePageConfig: z
+    .object({
+      heroImage: z.string().max(2000).optional(),
+      donationCtaImage: z.string().max(2000).optional(),
+      ctaEquipmentImage: z.string().max(2000).optional(),
+      impactStatImages: z
+        .object({
+          patientsScreened: z.string().max(2000).optional(),
+          communitiesReached: z.string().max(2000).optional(),
+          consultationsCompleted: z.string().max(2000).optional(),
+        })
+        .optional(),
+      howToHelpCardImages: z.array(z.string().max(2000)).max(4).optional(),
+    })
+    .optional(),
   usdToEtbRate: z.number().positive().max(10000).optional(),
 });
 
@@ -79,12 +111,7 @@ router.patch(
   async (req: any, res, next) => {
     try {
       const before = await settingsService.getSiteSettings();
-      const payload = { ...req.body };
-      if (payload.usdToEtbRate !== undefined) {
-        payload.usdToEtbSource = 'manual';
-        payload.usdToEtbUpdatedAt = new Date().toISOString();
-      }
-      const settings = await settingsService.updateSiteSettings(payload, req.user.userId);
+      const settings = await settingsService.updateSiteSettings(req.body, req.user.userId);
 
       await logAuditAction({
         actorId: req.user.userId,

@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { verifyChapaPayment } from '@/lib/payments/chapa';
+import { completeInOpener } from '@/lib/payments/checkoutWindow';
+import { getCheckoutCancelPath } from '@/lib/donate/checkoutParams';
 import type { PaymentRecord } from '@/lib/payments/types';
 import PageHero from '@/components/shared/PageHero';
 
@@ -28,11 +30,15 @@ export default function DonateSuccessPage() {
   const txRef = searchParams.get('trx_ref') || searchParams.get('tx_ref');
   const returnStatus = searchParams.get('status');
   const [payment, setPayment] = useState<PaymentRecord | null>(null);
-  const [loading, setLoading] = useState(Boolean(txRef && returnStatus !== 'failed'));
+  const [loading, setLoading] = useState(
+    Boolean(txRef && returnStatus !== 'failed' && returnStatus !== 'cancelled')
+  );
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!txRef) return;
+
+    let cancelled = false;
 
     if (returnStatus === 'failed' || returnStatus === 'cancelled') {
       setLoading(false);
@@ -51,10 +57,34 @@ export default function DonateSuccessPage() {
     }
 
     verifyWithRetry(txRef)
-      .then(setPayment)
-      .catch((err: Error) => setError(err.message))
-      .finally(() => setLoading(false));
+      .then((p) => {
+        if (!cancelled) setPayment(p);
+      })
+      .catch((err: Error) => {
+        if (!cancelled) setError(err.message);
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
   }, [txRef, returnStatus]);
+
+  useEffect(() => {
+    if (loading || error || !payment) return;
+
+    if (payment.status === 'success') {
+      const path = `${window.location.pathname}${window.location.search}`;
+      if (completeInOpener(path)) return;
+      return;
+    }
+
+    if (payment.status === 'cancelled' || payment.status === 'failed') {
+      completeInOpener(getCheckoutCancelPath());
+    }
+  }, [payment, loading, error]);
 
   const succeeded = payment?.status === 'success';
 

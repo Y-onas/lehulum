@@ -108,9 +108,9 @@ export async function upsertVideoFromUrl(options: UpsertVideoOptions): Promise<s
 
 
 
-    if (parsed.platform === 'tiktok' && !thumbnailUrl) {
+    if (parsed.platform === 'tiktok') {
 
-      thumbnailUrl = (await fetchTikTokThumbnail(parsed.sourceUrl)) || '';
+      thumbnailUrl = (await fetchTikTokThumbnail(parsed.sourceUrl)) || thumbnailUrl || '';
 
     }
 

@@ -14,6 +14,95 @@ import {
 } from './research-team.service.js';
 import { resolveResearchLinkPreview, normalizePreviewUrl, isCachedPreviewImage } from '../link-preview/link-preview.service.js';
 
+function normalizeManualPreviewUrl(url?: string | null): string | null {
+  const trimmed = url?.trim();
+  return trimmed || null;
+}
+
+async function buildResearchPreviewData(
+  data: {
+    previewImageUrl?: string | null;
+    publicationUrl?: string | null;
+    publicationSource?: string | null;
+  },
+  existing?: {
+    publication_url?: string | null;
+    preview_image_url?: string | null;
+    preview_description?: string | null;
+    publication_source?: string | null;
+  }
+): Promise<{
+  publicationUrl: string | null;
+  previewImageUrl: string | null;
+  previewDescription: string | null;
+  publicationSource: string | null;
+}> {
+  const manualPreview = normalizeManualPreviewUrl(data.previewImageUrl);
+  const normalizedPublicationUrl = data.publicationUrl
+    ? normalizePreviewUrl(data.publicationUrl)
+    : existing?.publication_url
+      ? normalizePreviewUrl(existing.publication_url)
+      : null;
+
+  if (manualPreview) {
+    return {
+      publicationUrl: normalizedPublicationUrl,
+      previewImageUrl: manualPreview,
+      previewDescription: existing?.preview_description ?? null,
+      publicationSource:
+        data.publicationSource ||
+        existing?.publication_source ||
+        inferPublicationSource(normalizedPublicationUrl) ||
+        null,
+    };
+  }
+
+  if (!normalizedPublicationUrl) {
+    return {
+      publicationUrl: null,
+      previewImageUrl: null,
+      previewDescription: null,
+      publicationSource:
+        data.publicationSource ||
+        existing?.publication_source ||
+        null,
+    };
+  }
+
+  const previousPublicationUrl = existing?.publication_url
+    ? normalizePreviewUrl(existing.publication_url)
+    : null;
+  const publicationUrlChanged = normalizedPublicationUrl !== previousPublicationUrl;
+  const existingPreviewImageUrl = existing?.preview_image_url ?? null;
+  const shouldFetchPreview = publicationUrlChanged || !isCachedPreviewImage(existingPreviewImageUrl);
+
+  if (!shouldFetchPreview && existingPreviewImageUrl) {
+    return {
+      publicationUrl: normalizedPublicationUrl,
+      previewImageUrl: existingPreviewImageUrl,
+      previewDescription: existing?.preview_description ?? null,
+      publicationSource:
+        data.publicationSource ||
+        existing?.publication_source ||
+        inferPublicationSource(normalizedPublicationUrl) ||
+        null,
+    };
+  }
+
+  const fetched = await resolveResearchLinkPreview(normalizedPublicationUrl);
+
+  return {
+    publicationUrl: normalizedPublicationUrl,
+    previewImageUrl: fetched.previewImageUrl,
+    previewDescription: fetched.previewDescription,
+    publicationSource:
+      data.publicationSource ||
+      fetched.publicationSource ||
+      inferPublicationSource(normalizedPublicationUrl) ||
+      null,
+  };
+}
+
 export type SectionPostTable = 'tele_health_posts' | 'research_posts';
 
 const TABLE_META: Record<
@@ -256,18 +345,13 @@ export function createSectionPostsService(table: SectionPostTable) {
           ]
         );
       } else {
-        const normalizedPublicationUrl = data.publicationUrl
-          ? normalizePreviewUrl(data.publicationUrl)
-          : null;
-        const linkPreview = normalizedPublicationUrl
-          ? await resolveResearchLinkPreview(normalizedPublicationUrl)
-          : { previewImageUrl: null, previewDescription: null, publicationSource: null };
-
-        const publicationSource =
-          data.publicationSource ||
-          linkPreview.publicationSource ||
-          inferPublicationSource(normalizedPublicationUrl) ||
-          null;
+        const previewData = await buildResearchPreviewData(
+          {
+            previewImageUrl: data.previewImageUrl,
+            publicationUrl: data.publicationUrl,
+            publicationSource: data.publicationSource,
+          }
+        );
 
         await client.query(
           `INSERT INTO ${table}
@@ -285,10 +369,10 @@ export function createSectionPostsService(table: SectionPostTable) {
             data.summary || null,
             data.methodology || null,
             data.findingsSummary || null,
-            normalizedPublicationUrl,
-            publicationSource,
-            linkPreview.previewImageUrl,
-            linkPreview.previewDescription,
+            previewData.publicationUrl,
+            previewData.publicationSource,
+            previewData.previewImageUrl,
+            previewData.previewDescription,
             data.heroImageId || null,
             data.cardImageId || null,
             data.authorName || null,
@@ -352,10 +436,7 @@ export function createSectionPostsService(table: SectionPostTable) {
     const researchFields: Record<string, string> = {
       methodology: 'methodology',
       findingsSummary: 'findings_summary',
-      publicationUrl: 'publication_url',
       publicationSource: 'publication_source',
-      previewImageUrl: 'preview_image_url',
-      previewDescription: 'preview_description',
     };
 
     const fieldMap = {
@@ -393,54 +474,40 @@ export function createSectionPostsService(table: SectionPostTable) {
     }
 
     if (table === 'research_posts') {
-      if (data.publicationUrl !== undefined) {
-        const normalizedPublicationUrl = data.publicationUrl
-          ? normalizePreviewUrl(data.publicationUrl)
-          : null;
-        const previousPublicationUrl = existing.publication_url
-          ? normalizePreviewUrl(existing.publication_url)
-          : null;
-        const publicationUrlChanged = normalizedPublicationUrl !== previousPublicationUrl;
-        const existingPreviewImageUrl = existing.preview_image_url as string | null;
-        const hasCloudinaryPreview = isCachedPreviewImage(existingPreviewImageUrl);
-        const shouldFetchPreview = Boolean(
-          normalizedPublicationUrl &&
-            (publicationUrlChanged || !hasCloudinaryPreview)
+      if (data.publicationUrl !== undefined || data.previewImageUrl !== undefined) {
+        const previewData = await buildResearchPreviewData(
+          {
+            previewImageUrl: data.previewImageUrl,
+            publicationUrl:
+              data.publicationUrl !== undefined
+                ? data.publicationUrl
+                : existing.publication_url,
+            publicationSource: data.publicationSource,
+          },
+          existing
         );
-
-        let linkPreview = {
-          previewImageUrl: existingPreviewImageUrl,
-          previewDescription: existing.preview_description as string | null,
-          publicationSource: existing.publication_source as string | null,
-        };
-
-        if (shouldFetchPreview) {
-          linkPreview = await resolveResearchLinkPreview(normalizedPublicationUrl);
-        }
 
         await query(
           `UPDATE research_posts
            SET publication_url = $1,
-               preview_image_url = COALESCE($2, preview_image_url),
-               preview_description = COALESCE($3, preview_description),
-               publication_source = COALESCE($4, publication_source),
+               preview_image_url = $2,
+               preview_description = $3,
+               publication_source = $4,
                updated_at = CURRENT_TIMESTAMP
            WHERE id = $5`,
           [
-            normalizedPublicationUrl,
-            linkPreview.previewImageUrl,
-            linkPreview.previewDescription,
-            data.publicationSource ||
-              linkPreview.publicationSource ||
-              inferPublicationSource(normalizedPublicationUrl),
+            previewData.publicationUrl,
+            previewData.previewImageUrl,
+            previewData.previewDescription,
+            previewData.publicationSource,
             id,
           ]
         );
-      } else if (data.publicationSource === undefined && data.publicationUrl !== undefined) {
-        const inferred = inferPublicationSource(data.publicationUrl);
-        if (inferred) {
-          await query('UPDATE research_posts SET publication_source = $1 WHERE id = $2', [inferred, id]);
-        }
+      } else if (data.publicationSource !== undefined) {
+        await query('UPDATE research_posts SET publication_source = $1 WHERE id = $2', [
+          data.publicationSource || null,
+          id,
+        ]);
       }
       await syncResearchTeamMembers(id, data.teamMemberIds);
     }

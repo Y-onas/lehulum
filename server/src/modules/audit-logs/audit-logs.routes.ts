@@ -12,11 +12,10 @@ router.use(requirePermission('audit:view'));
 router.get('/', async (req, res, next) => {
   try {
     const { page, limit, offset } = getPaginationParams(req.query);
-    
-    const logs = await getAuditLogs(limit, offset);
-    
-    // Get total count (simplified - should be optimized)
-    const total = logs.length;
+    const action = typeof req.query.action === 'string' ? req.query.action : undefined;
+    const search = typeof req.query.search === 'string' ? req.query.search : undefined;
+
+    const { logs, total } = await getAuditLogs({ limit, offset, action, search });
 
     res.json({
       success: true,

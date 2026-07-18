@@ -1,7 +1,6 @@
 import { useNavigate } from 'react-router';
 import {
   Settings,
-  Globe,
   ShieldCheck,
   PanelBottom,
   CreditCard,
@@ -10,7 +9,6 @@ import {
 export const SETTINGS_TABS = [
   { label: 'Overview', path: '/admin/settings', icon: Settings },
   { label: 'Payments', path: '/admin/settings/payments', icon: CreditCard },
-  { label: 'SEO', path: '/admin/settings/seo', icon: Globe },
   { label: 'Roles', path: '/admin/settings/roles', icon: ShieldCheck },
   { label: 'Footer', path: '/admin/settings/footer', icon: PanelBottom },
 ] as const;

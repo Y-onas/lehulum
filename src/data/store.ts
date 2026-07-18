@@ -16,13 +16,20 @@ import type {
 } from '@/types/content';
 import { emptyCMSData } from './emptyCMSData';
 import { mapSectionPost } from '@/lib/sectionPostMapper';
+import { mergeSocialLinkRows, socialLinksToRecord } from '@/lib/socialLinks';
+import { normalizeVideoGroup } from '@/lib/videoCategories';
 import { mergeAboutPageConfig } from '@/lib/aboutPageDefaults';
 import { mergeContactPageConfig } from '@/lib/contactPageDefaults';
-import { CONSULTATIONS_COMPLETED_IMAGE, PATIENTS_SCREENED_IMAGE } from '@/lib/homepageDefaults';
-import { DEFAULT_FOOTER_MARQUEE_WORDS } from '@/lib/footerDefaults';
+import {
+  DEFAULT_HOME_PAGE_IMAGES,
+  mergeHomePageConfig,
+  pickHomePageImagesForStore,
+} from '@/lib/homePageImages';
+import { mergeFooterLinks, mergeFooterMarqueeWords } from '@/lib/footerDefaults';
+import { mapStoryBlock } from '@/lib/storyBlockMapper';
 
 const STORAGE_KEY = 'lehulum_cms_data';
-const STORAGE_VERSION = '3.8'; // Footer marquee: Pan-Africanism + Campaign
+const STORAGE_VERSION = '4.4'; // Footer links + marquee persisted in site_settings
 const VERSION_KEY = 'lehulum_cms_version';
 const API_BASE = import.meta.env.VITE_API_URL || '/api';
 
@@ -38,11 +45,25 @@ function clone<T>(v: T): T {
   return JSON.parse(JSON.stringify(v));
 }
 
-/** Replace legacy impact image paths cached in localStorage or CMS data. */
+/** Replace legacy image paths cached in localStorage or CMS data. */
 function migrateLegacyImagePaths<T>(value: T): T {
+  const { impactStatImages, heroImage, donationCtaImage, ctaEquipmentImage } = DEFAULT_HOME_PAGE_IMAGES;
   const json = JSON.stringify(value)
-    .replace(/\/images\/impact-3\.(jpg|jpeg|png|webp)/gi, CONSULTATIONS_COMPLETED_IMAGE)
-    .replace(/\/images\/impact-1\.(jpg|jpeg|png|webp)/gi, PATIENTS_SCREENED_IMAGE);
+    .replace(/\/images\/impact-3\.(jpg|jpeg|png|webp)/gi, impactStatImages.consultationsCompleted)
+    .replace(/\/images\/impact-1\.(jpg|jpeg|png|webp)/gi, impactStatImages.patientsScreened)
+    .replace(/\/images\/impact-2\.jpg/gi, impactStatImages.communitiesReached)
+    .replace(/\/images\/Patients Screened\.jpg/gi, impactStatImages.patientsScreened)
+    .replace(/\/images\/Consultations Completed\.jpg/gi, impactStatImages.consultationsCompleted)
+    .replace(/\/images\/hero image second choice\.png/gi, heroImage)
+    .replace(/\/images\/cta-left\.jpg/gi, donationCtaImage)
+    .replace(/\/images\/cta-equipment\.jpg/gi, ctaEquipmentImage)
+    .replace(/\/images\/helping\.png/gi, DEFAULT_HOME_PAGE_IMAGES.howToHelpCardImages[0])
+    .replace(/\/images\/hero_about_new\.png/gi, DEFAULT_HOME_PAGE_IMAGES.howToHelpCardImages[1])
+    .replace(/\/images\/about-clinic\.png/gi, DEFAULT_HOME_PAGE_IMAGES.howToHelpCardImages[2])
+    .replace(
+      /\/images\/ent_specialists_clinic_new\.png/gi,
+      DEFAULT_HOME_PAGE_IMAGES.howToHelpCardImages[3]
+    );
   return JSON.parse(json) as T;
 }
 
@@ -51,8 +72,6 @@ function responseItems(response: any): any[] {
   if (Array.isArray(response?.data?.items)) return response.data.items;
   return [];
 }
-
-import { mapStoryBlock } from '@/lib/storyBlockMapper';
 
 function storyToArticle(story: any): Article {
   const heroImage = story.heroImageUrl || story.cardImageUrl || '';
@@ -174,6 +193,8 @@ function mapTeamMember(member: any): TeamMember {
   };
 }
 
+const DEFAULT_CAMPAIGN_HERO = '/images/cause-1.jpg';
+
 function mapCampaign(campaign: any): Campaign {
   const rawStatus = campaign.status || 'draft';
   const published = rawStatus === 'active' || rawStatus === 'completed';
@@ -188,9 +209,9 @@ function mapCampaign(campaign: any): Campaign {
     locationId: campaign.location_id || campaign.locationId || '',
     summary: campaign.summary || campaign.description || '',
     description: campaign.description || campaign.summary || '',
-    heroImage: campaign.hero_image_url || campaign.heroImage || '',
+    heroImage: campaign.hero_image_url || campaign.heroImage || DEFAULT_CAMPAIGN_HERO,
     goalAmount: Number(campaign.goal_amount ?? campaign.goalAmount ?? campaign.goal ?? 0),
-    raisedAmount: Number(campaign.raised_amount_manual ?? campaign.raisedAmount ?? campaign.raised ?? 0),
+    raisedAmount: Number(campaign.raised_amount ?? 0),
     currency: campaign.currency || 'ETB',
     startDate: campaign.start_date || campaign.startDate || '',
     endDate: campaign.end_date || campaign.endDate || undefined,
@@ -422,6 +443,7 @@ export class ContentStore {
       const defaults = emptyCMSData.siteSettings;
       const aboutPage = mergeAboutPageConfig(settingsRes.data.about_page_config);
       const contactPage = mergeContactPageConfig(settingsRes.data.contact_page_config);
+      const homePage = mergeHomePageConfig(settingsRes.data.home_page_config);
       this.data = migrateLegacyImagePaths({
         siteSettings: {
           orgName: settingsRes.data.organization_name || defaults.orgName,
@@ -437,15 +459,29 @@ export class ContentStore {
           primaryColor: settingsRes.data.primary_color || defaults.primaryColor,
           phone: settingsRes.data.phone || '',
           address: settingsRes.data.address || '',
-          socialLinks: settingsRes.data.social_links || {},
+          socialLinks: socialLinksToRecord(
+            mergeSocialLinkRows(
+              (() => {
+                const raw = settingsRes.data.social_links;
+                if (!raw) return null;
+                if (typeof raw === 'string') {
+                  try {
+                    return JSON.parse(raw) as Record<string, string>;
+                  } catch {
+                    return null;
+                  }
+                }
+                return raw as Record<string, string>;
+              })()
+            )
+          ),
           youtubeChannel: settingsRes.data.youtube_channel || '',
-          footerMarqueeWords:
-            settingsRes.data.footer_marquee_words?.length > 0
-              ? settingsRes.data.footer_marquee_words
-              : [...DEFAULT_FOOTER_MARQUEE_WORDS],
-          footerLinks: settingsRes.data.footer_links || [],
+          footerMarqueeWords: mergeFooterMarqueeWords(settingsRes.data.footer_marquee_words),
+          footerLinks: mergeFooterLinks(settingsRes.data.footer_links),
+          footerText: settingsRes.data.footer_text || '',
           aboutPage,
           contactPage,
+          homePage,
         },
         campaigns: campaigns.map((campaign: any) => ({
           ...mapCampaign(campaign),
@@ -484,6 +520,7 @@ export class ContentStore {
             (String(v.youtube_url || v.youtubeUrl || '').includes('tiktok.com') ? 'tiktok' : 'youtube'),
           thumbnail: v.thumbnail_url || v.thumbnail || '',
           category: v.category || '',
+          videoGroup: normalizeVideoGroup(v.video_group || v.videoGroup, v.category),
           date: v.created_at || v.date || new Date().toISOString(),
           locationId: v.location_id || v.locationId,
           consentConfirmed: Boolean(v.consent_confirmed ?? v.consentConfirmed),
@@ -511,6 +548,7 @@ export class ContentStore {
           aboutHeading: aboutPage.storyHeading || this.data.homepage.aboutHeading,
           aboutBody: aboutPage.aboutBody || this.data.homepage.aboutBody,
           aboutImage: aboutPage.aboutImage?.trim() || '',
+          ...pickHomePageImagesForStore(homePage),
           faqItems,
           partners,
         },
@@ -560,6 +598,12 @@ export class ContentStore {
 
   updateSiteSettings(settings: Partial<SiteSettings>) {
     this.data.siteSettings = { ...this.data.siteSettings, ...settings };
+    if (settings.homePage) {
+      this.data.homepage = {
+        ...this.data.homepage,
+        ...pickHomePageImagesForStore(mergeHomePageConfig(settings.homePage)),
+      };
+    }
     this.persist();
   }
 

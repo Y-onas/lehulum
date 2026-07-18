@@ -2,6 +2,7 @@ import { Link, useLocation } from 'react-router';
 import { ArrowRight } from 'lucide-react';
 import { useSiteSettings } from '@/contexts/CMSContext';
 import OptimizedImage from '@/components/shared/OptimizedImage';
+import SocialLinksList from '@/components/shared/SocialLinksList';
 import { DEFAULT_FOOTER_LINKS, DEFAULT_FOOTER_MARQUEE_WORDS } from '@/lib/footerDefaults';
 
 export default function Footer() {
@@ -57,11 +58,11 @@ export default function Footer() {
           </div>
           <div>
             <h4 className="text-white/50 text-sm font-medium mb-4">Connect</h4>
-            <ul className="space-y-3">
-              {Object.entries(settings.socialLinks).map(([k, v]) => (
-                <li key={k}><a href={v} className="text-white text-sm hover:text-[#F5C400] capitalize">{k}</a></li>
-              ))}
-            </ul>
+            <SocialLinksList
+              links={settings.socialLinks}
+              className="space-y-3"
+              linkClassName="text-white text-sm hover:text-[#F5C400] transition-colors"
+            />
           </div>
           <div>
             <h4 className="text-white/50 text-sm font-medium mb-4">Contact</h4>
@@ -75,7 +76,8 @@ export default function Footer() {
 
         <div className="pt-8 border-t border-white/10">
           <p className="text-white/40 text-sm">
-            © {new Date().getFullYear()} {settings.orgName}. All rights reserved.
+            {settings.footerText?.trim() ||
+              `© ${new Date().getFullYear()} ${settings.orgName}. All rights reserved.`}
           </p>
         </div>
       </div>

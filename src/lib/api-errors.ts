@@ -186,21 +186,16 @@ export function validateSocialLinks(links: SocialLinkInput[]): Record<string, st
     const platform = link.platform.trim();
     const url = link.url.trim();
 
-    if (!platform && !url) return;
+    if (!url) return;
 
-    if (platform && !url) {
-      errors[`socialLinks.${index}.url`] = 'Enter the full profile URL for this platform.';
-      return;
-    }
-
-    if (url && !platform) {
+    if (!platform) {
       errors[`socialLinks.${index}.platform`] = 'Enter a platform name (e.g. LinkedIn).';
       return;
     }
 
     if (!isValidHttpUrl(url)) {
       errors[`socialLinks.${index}.url`] =
-        'Use a full URL starting with https:// — for example https://linkedin.com/in/username. Values like "#" are not accepted.';
+        'Enter a valid web link (paste the URL from the platform as-is). Placeholder values like "#" are not accepted.';
     }
   });
 

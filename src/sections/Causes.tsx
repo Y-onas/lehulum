@@ -58,11 +58,15 @@ export default function Causes() {
                   <div className="flex justify-between mb-6">
                     <div>
                       <div className="text-white/50 text-sm mb-1">Raised</div>
-                      <div className="text-white font-semibold text-lg">${(cause.raisedAmount || 0).toLocaleString()}</div>
+                      <div className="text-white font-semibold text-lg">
+                        {cause.currency} {(cause.raisedAmount || 0).toLocaleString()}
+                      </div>
                     </div>
                     <div className="text-right">
                       <div className="text-white/50 text-sm mb-1">Goal</div>
-                      <div className="text-white font-semibold text-lg">${(cause.goalAmount || 0).toLocaleString()}</div>
+                      <div className="text-white font-semibold text-lg">
+                        {cause.currency} {(cause.goalAmount || 0).toLocaleString()}
+                      </div>
                     </div>
                   </div>
                   <Link to={`/campaigns/${cause.slug}`} className="btn-white inline-flex">

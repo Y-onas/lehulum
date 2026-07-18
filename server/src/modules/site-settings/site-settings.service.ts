@@ -7,7 +7,15 @@ import {
   DEFAULT_CONTACT_PAGE_CONFIG,
   mergeContactPageConfig,
 } from './contact-page.defaults.js';
+import {
+  DEFAULT_HOME_PAGE_CONFIG,
+  mergeHomePageConfig,
+} from './home-page.defaults.js';
 import { invalidateExchangeRateCache } from '../payments/exchange-rate.service.js';
+import {
+  mergeFooterLinks,
+  mergeFooterMarqueeWords,
+} from './footer.defaults.js';
 
 const DEFAULT_ABOUT = {
   tagline: 'Access to Excellence',
@@ -33,6 +41,9 @@ function normalizeSettingsRow(settings: any) {
     ...settings,
     about_page_config: mergeAboutPageConfig(settings.about_page_config),
     contact_page_config: mergeContactPageConfig(settings.contact_page_config),
+    home_page_config: mergeHomePageConfig(settings.home_page_config),
+    footer_links: mergeFooterLinks(settings.footer_links),
+    footer_marquee_words: mergeFooterMarqueeWords(settings.footer_marquee_words),
   };
 }
 
@@ -81,6 +92,8 @@ export async function updateSiteSettings(data: any, updatedBy: string) {
     'social_links',
     'youtube_channel',
     'footer_text',
+    'footer_links',
+    'footer_marquee_words',
     'seo_defaults',
     'tagline',
     'motto',
@@ -90,15 +103,27 @@ export async function updateSiteSettings(data: any, updatedBy: string) {
     'values',
     'about_page_config',
     'contact_page_config',
+    'home_page_config',
     'usd_to_etb_rate',
-    'usd_to_etb_source',
-    'usd_to_etb_updated_at',
   ];
 
   for (const field of allowedFields) {
     const camelField = field.replace(/_([a-z])/g, (_, letter) => letter.toUpperCase());
     if (data[camelField] !== undefined) {
-      if (['social_links', 'seo_defaults', 'about_page_config', 'contact_page_config'].includes(field) && data[camelField]) {
+      if (field === 'social_links' && data[camelField]) {
+        fields.push(`${field} = $${paramIndex}`);
+        params.push(JSON.stringify(sanitizeSocialLinksRecord(data[camelField])));
+      } else if (
+        [
+          'social_links',
+          'seo_defaults',
+          'about_page_config',
+          'contact_page_config',
+          'home_page_config',
+          'footer_links',
+          'footer_marquee_words',
+        ].includes(field)
+      ) {
         fields.push(`${field} = $${paramIndex}`);
         params.push(JSON.stringify(data[camelField]));
       } else {
@@ -107,6 +132,14 @@ export async function updateSiteSettings(data: any, updatedBy: string) {
       }
       paramIndex++;
     }
+  }
+
+  if (data.usdToEtbRate !== undefined) {
+    fields.push(`usd_to_etb_source = $${paramIndex}`);
+    params.push('manual');
+    paramIndex++;
+
+    fields.push('usd_to_etb_updated_at = CURRENT_TIMESTAMP');
   }
 
   if (fields.length > 0) {

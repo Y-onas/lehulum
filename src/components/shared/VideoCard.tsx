@@ -7,15 +7,25 @@ import {
   getYoutubeThumbnail,
   resolveVideoPlatform,
 } from '@/lib/video-url';
+import { getVideoGroup, getVideoGroupLabel } from '@/lib/videoCategories';
+
+const API_BASE = import.meta.env.VITE_API_URL || '/api';
+
+function getThumbnailSrc(video: Video, platform: ReturnType<typeof resolveVideoPlatform>): string {
+  if (platform === 'tiktok' && video.id) {
+    return `${API_BASE}/videos/tiktok-thumbnail/${encodeURIComponent(video.id)}`;
+  }
+
+  return video.thumbnail || (platform === 'youtube' ? getYoutubeThumbnail(video.youtubeUrl) : '');
+}
 
 export default function VideoCard({ video, layout = 'grid' }: { video: Video; layout?: 'grid' | 'list' }) {
   const [playing, setPlaying] = useState(false);
+  const [thumbnailFailed, setThumbnailFailed] = useState(false);
   const sourceUrl = video.youtubeUrl;
   const platform = resolveVideoPlatform(sourceUrl, video.platform);
   const embedUrl = getVideoEmbedUrl(sourceUrl, platform);
-  const thumbnail =
-    video.thumbnail ||
-    (platform === 'youtube' ? getYoutubeThumbnail(sourceUrl) : '');
+  const thumbnail = thumbnailFailed ? '' : getThumbnailSrc(video, platform);
 
   const frameClass = getVideoFrameClass(platform, layout);
 
@@ -42,6 +52,7 @@ export default function VideoCard({ video, layout = 'grid' }: { video: Video; la
           alt={video.title}
           className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
           loading="lazy"
+          onError={() => setThumbnailFailed(true)}
         />
       ) : (
         <div className="flex h-full w-full items-center justify-center bg-[#111] text-sm font-medium text-white">
@@ -72,7 +83,7 @@ export default function VideoCard({ video, layout = 'grid' }: { video: Video; la
     </div>
   );
 
-  const metaLine = `${video.category ? `${video.category} · ` : ''}${
+  const metaLine = `${getVideoGroupLabel(getVideoGroup(video))} · ${
     platform === 'tiktok' ? 'TikTok' : 'YouTube'
   } · ${new Date(video.date || video.createdAt).toLocaleDateString()}`;
 

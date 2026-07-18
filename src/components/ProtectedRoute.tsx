@@ -9,6 +9,7 @@ import {
   isAdminSessionExpired,
   startAdminSession,
 } from '@/lib/adminSession';
+import { getAdminAuthToken } from '@/lib/adminAuthToken';
 
 interface ProtectedRouteProps {
   children: React.ReactNode;
@@ -50,7 +51,7 @@ export default function ProtectedRoute({ children, requiredRoles }: ProtectedRou
         console.log('[ProtectedRoute] Calling API:', `${apiUrl}/admin/me`);
         console.log('[ProtectedRoute] With Clerk User ID:', user.id);
         
-        const token = await getToken();
+        const token = await getAdminAuthToken(getToken);
         if (!token) {
           throw new Error('Failed to obtain authentication token');
         }
@@ -67,6 +68,13 @@ export default function ProtectedRoute({ children, requiredRoles }: ProtectedRou
           const errorData = await response.json().catch(() => null);
           console.error('[ProtectedRoute] API Error:', errorData);
           
+          if (response.status === 401) {
+            clearAdminSession();
+            clearStoredAdminAccess();
+            await signOut({ redirectUrl: `${adminSignOutRedirectUrl()}?expired=1` });
+            return;
+          }
+
           if (response.status === 403) {
             setError(errorData?.error || 'You do not have admin access. Contact the super admin to grant you access.');
             setIsAuthorized(false);

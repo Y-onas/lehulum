@@ -17,6 +17,14 @@ function chapaCustomization(title?: string, description?: string) {
   };
 }
 
+/** Chapa expects a decimal string; avoid Math.round on the whole amount (e.g. 1600.5 → 1601). */
+function formatChapaAmount(amount: number): string {
+  if (!Number.isFinite(amount) || amount <= 0) {
+    throw new Error('Invalid payment amount');
+  }
+  return (Math.round(amount * 100) / 100).toFixed(2);
+}
+
 export interface StartChapaCheckoutInput {
   amount: number;
   currency: string;
@@ -44,7 +52,7 @@ export async function startChapaCheckout(
   const returnBase = (input.returnUrl || config.returnUrl).replace(/\/$/, '');
 
   const response = await initializePayment({
-    amount: String(Math.round(input.amount)),
+    amount: formatChapaAmount(input.amount),
     currency: input.currency,
     email: input.email,
     first_name: input.firstName,

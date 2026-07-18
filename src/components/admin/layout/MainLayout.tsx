@@ -4,6 +4,7 @@ import { useClerk, useUser } from '@clerk/clerk-react';
 import { cn } from '@/lib/utils';
 import { adminSignOutRedirectUrl } from '@/lib/auth';
 import { ConfirmProvider } from '@/components/admin/shared/ConfirmProvider';
+import { isAdminSidebarItemVisible } from '@/config/adminSidebarVisibility';
 import { getStoredAdminAccess, hasAdminPermission, type AdminAccess } from '@/lib/adminAccess';
 import {
   LayoutDashboard, FileText, Heart, Video, Briefcase, Megaphone,
@@ -106,7 +107,9 @@ function filterNavSections(access: AdminAccess | null): NavSection[] {
     .map((section) => ({
       ...section,
       items: section.items.filter(
-        (item) => !item.permissions?.length || hasAdminPermission(item.permissions, access)
+        (item) =>
+          isAdminSidebarItemVisible(item.path) &&
+          (!item.permissions?.length || hasAdminPermission(item.permissions, access))
       ),
     }))
     .filter((section) => section.items.length > 0);

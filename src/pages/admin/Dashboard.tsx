@@ -23,6 +23,7 @@ interface CampaignRow {
   id: string;
   title: string;
   status: string;
+  raised_amount?: string | number;
   raised_amount_manual?: string | number;
   currency?: string;
   package_count?: string | number;
@@ -124,7 +125,10 @@ export default function Dashboard() {
     (s) => !s.patientConsentConfirmed && s.status !== 'archived'
   ).length;
   const activeCampaigns = campaigns.filter((c) => c.status === 'active').length;
-  const totalDonations = campaigns.reduce((sum, c) => sum + asNumber(c.raised_amount_manual), 0);
+  const totalDonations = campaigns.reduce(
+    (sum, c) => sum + asNumber(c.raised_amount ?? c.raised_amount_manual),
+    0
+  );
   const newInquiries = contacts.filter((c) => c.status === 'new').length;
 
   const publishedThisWeek = useMemo(() => {

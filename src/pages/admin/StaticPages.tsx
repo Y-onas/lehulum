@@ -5,6 +5,14 @@ import PageHeader from '@/components/admin/shared/PageHeader';
 
 const MANAGED_PAGES = [
   {
+    id: 'home',
+    title: 'Home Page Images',
+    slug: 'home',
+    publicPath: '/',
+    editPath: '/admin/pages/home',
+    description: 'Hero, impact, how to help, and donation images — grouped by section',
+  },
+  {
     id: 'about',
     title: 'About Us',
     slug: 'about',

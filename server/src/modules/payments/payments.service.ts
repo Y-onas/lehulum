@@ -4,68 +4,10 @@ import type { InitializePaymentInput } from './payments.validation.js';
 import { startChapaCheckout, verifyChapaPayment } from './providers/chapa/chapa.service.js';
 import { resolveChapaPhone } from './providers/chapa/chapa.phone.js';
 
-import { convertEtbToUsd, convertUsdToEtb } from '../../shared/utils/currency.js';
-
-async function amountForCampaignLedger(
-  paymentAmount: number,
-  paymentCurrency: string,
-  campaignCurrency: string
-) {
-  if (paymentCurrency === campaignCurrency) return paymentAmount;
-  if (paymentCurrency === 'ETB' && campaignCurrency === 'USD') {
-    return convertEtbToUsd(paymentAmount);
-  }
-  if (paymentCurrency === 'USD' && campaignCurrency === 'ETB') {
-    return convertUsdToEtb(paymentAmount);
-  }
-  return paymentAmount;
-}
-
-async function updateCampaignRaisedAmount(campaignId: string, paymentAmount: number, paymentCurrency: string) {
-  const campaign = await queryOne<{ currency: string }>(
-    'SELECT currency FROM campaigns WHERE id = $1',
-    [campaignId]
-  );
-  if (!campaign) return;
-
-  const amountToAdd = await amountForCampaignLedger(
-    paymentAmount,
-    paymentCurrency,
-    campaign.currency || 'USD'
-  );
-
-  await query(
-    `UPDATE campaigns
-     SET raised_amount = COALESCE(raised_amount, 0) + $1,
-         updated_at = CURRENT_TIMESTAMP
-     WHERE id = $2`,
-    [amountToAdd, campaignId]
-  );
-}
-
 export async function createPaymentIntent(input: InitializePaymentInput) {
   const id = `pay-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
-
+  const txRef = id.replace('pay-', 'LPH-');
   const phoneNumber = resolveChapaPhone(input.phoneNumber);
-
-  const { txRef, checkoutUrl } = await startChapaCheckout({
-    amount: input.amount,
-    currency: input.currency,
-    email: input.email,
-    firstName: input.firstName,
-    lastName: input.lastName,
-    phoneNumber,
-    title: input.title,
-    description: input.description,
-    returnUrl: input.returnUrl,
-    txRef: id.replace('pay-', 'LPH-'),
-    meta: {
-      donation_type: input.donationType,
-      package_id: input.packageId || '',
-      campaign_id: input.campaignId || '',
-      anonymous: input.anonymous ? 'true' : 'false',
-    },
-  });
 
   await query(
     `INSERT INTO payment_transactions (
@@ -89,12 +31,44 @@ export async function createPaymentIntent(input: InitializePaymentInput) {
       input.message || null,
       input.anonymous === true,
       'pending',
-      checkoutUrl,
+      null,
     ]
   );
 
-  const record = await getPaymentById(id);
-  return { ...record, checkoutUrl };
+  try {
+    const { checkoutUrl } = await startChapaCheckout({
+      amount: input.amount,
+      currency: input.currency,
+      email: input.email,
+      firstName: input.firstName,
+      lastName: input.lastName,
+      phoneNumber,
+      title: input.title,
+      description: input.description,
+      returnUrl: input.returnUrl,
+      txRef,
+      meta: {
+        donation_type: input.donationType,
+        package_id: input.packageId || '',
+        campaign_id: input.campaignId || '',
+        anonymous: input.anonymous ? 'true' : 'false',
+      },
+    });
+
+    await query(
+      'UPDATE payment_transactions SET checkout_url = $1, updated_at = CURRENT_TIMESTAMP WHERE id = $2',
+      [checkoutUrl, id]
+    );
+
+    const record = await getPaymentById(id);
+    return { ...record, checkoutUrl };
+  } catch (error) {
+    await query(
+      'UPDATE payment_transactions SET status = $1, updated_at = CURRENT_TIMESTAMP WHERE id = $2',
+      ['failed', id]
+    );
+    throw error;
+  }
 }
 
 export async function verifyAndUpdatePayment(txRef: string) {
@@ -107,6 +81,10 @@ export async function verifyAndUpdatePayment(txRef: string) {
     throw new ApiError(404, 'Payment record not found');
   }
 
+  if (record.status === 'success') {
+    return record;
+  }
+
   const verification = await verifyChapaPayment(txRef);
   const chapaStatus = verification.data?.status?.toLowerCase();
   const status =
@@ -114,14 +92,15 @@ export async function verifyAndUpdatePayment(txRef: string) {
 
   const isSuccess = status === 'success';
 
-  await query(
+  const updated = await query<{ id: string }>(
     `UPDATE payment_transactions
      SET status = $1,
          provider_reference = $2,
          provider_payload = $3::jsonb,
          paid_at = CASE WHEN $4 THEN CURRENT_TIMESTAMP ELSE paid_at END,
          updated_at = CURRENT_TIMESTAMP
-     WHERE tx_ref = $5`,
+     WHERE tx_ref = $5 AND status != 'success'
+     RETURNING id`,
     [
       status,
       verification.data?.reference || null,
@@ -130,14 +109,6 @@ export async function verifyAndUpdatePayment(txRef: string) {
       txRef,
     ]
   );
-
-  if (status === 'success' && record.campaign_id) {
-    await updateCampaignRaisedAmount(
-      record.campaign_id,
-      Number(record.amount),
-      record.currency || 'ETB'
-    );
-  }
 
   return getPaymentByTxRef(txRef);
 }
@@ -161,53 +132,74 @@ export async function handleChapaWebhook(txRef: string, status: string, payload:
 
   const isSuccess = normalized === 'success';
 
-  await query(
+  const updated = await query<{ id: string }>(
     `UPDATE payment_transactions
      SET status = $1,
          provider_payload = $2::jsonb,
          paid_at = CASE WHEN $3 THEN CURRENT_TIMESTAMP ELSE paid_at END,
          updated_at = CURRENT_TIMESTAMP
-     WHERE tx_ref = $4`,
+     WHERE tx_ref = $4 AND status != 'success'
+     RETURNING id`,
     [normalized, JSON.stringify(payload), isSuccess, txRef]
   );
-
-  if (normalized === 'success' && record.campaign_id) {
-    await updateCampaignRaisedAmount(
-      record.campaign_id,
-      Number(record.amount),
-      record.currency || 'ETB'
-    );
-  }
 
   return getPaymentByTxRef(txRef);
 }
 
 export async function listPayments(filters?: {
   status?: string;
+  donationType?: string;
   limit?: number;
   offset?: number;
 }) {
-  let sql = 'SELECT * FROM payment_transactions WHERE 1=1';
   const params: unknown[] = [];
   let index = 1;
+  let where = 'WHERE 1=1';
 
   if (filters?.status) {
-    sql += ` AND status = $${index++}`;
+    where += ` AND pt.status = $${index++}`;
     params.push(filters.status);
   }
 
-  sql += ' ORDER BY created_at DESC';
+  if (filters?.donationType) {
+    where += ` AND pt.donation_type = $${index++}`;
+    params.push(filters.donationType);
+  }
+
+  const countRow = await queryOne<{ count: number }>(
+    `SELECT COUNT(*)::int AS count FROM payment_transactions pt ${where}`,
+    params
+  );
+
+  let sql = `
+    SELECT
+      pt.*,
+      c.title AS campaign_title,
+      dp.title AS package_title
+    FROM payment_transactions pt
+    LEFT JOIN campaigns c ON pt.campaign_id = c.id
+    LEFT JOIN donation_packages dp ON pt.package_id = dp.id
+    ${where}
+    ORDER BY pt.created_at DESC
+  `;
+
+  const listParams = [...params];
 
   if (filters?.limit) {
     sql += ` LIMIT $${index++}`;
-    params.push(filters.limit);
+    listParams.push(filters.limit);
   }
   if (filters?.offset) {
     sql += ` OFFSET $${index++}`;
-    params.push(filters.offset);
+    listParams.push(filters.offset);
   }
 
-  return query(sql, params);
+  const items = await query(sql, listParams);
+
+  return {
+    items,
+    total: Number(countRow?.count ?? items.length),
+  };
 }
 
 export async function getPaymentById(id: string) {

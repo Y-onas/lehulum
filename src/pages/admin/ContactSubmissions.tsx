@@ -7,6 +7,7 @@ import { useAdminAPI } from '@/lib/api-client';
 import {
   formatContactDate,
   formatContactReason,
+  buildGmailComposeUrl,
   type ContactSubmissionRow,
   type ContactSubmissionStatus,
 } from '@/lib/contactSubmissions';
@@ -231,7 +232,9 @@ export default function ContactSubmissions() {
                 </div>
                 <div className="flex flex-col gap-1 flex-shrink-0">
                   <a
-                    href={`mailto:${sub.email}?subject=Re: ${encodeURIComponent(formatContactReason(sub.reason))}`}
+                    href={buildGmailComposeUrl(sub)}
+                    target="_blank"
+                    rel="noopener noreferrer"
                     className="flex items-center justify-center gap-1 px-2.5 py-1.5 text-[11px] text-brand-yellow hover:bg-brand-yellow/10 rounded-md transition-colors"
                   >
                     <Mail size={12} />
