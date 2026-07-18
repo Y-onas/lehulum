@@ -148,7 +148,7 @@ class PublicAPI {
 
   // Donation Packages
   async getDonationPackages(campaignId?: string) {
-    const query = campaignId ? `?campaign_id=${campaignId}` : '';
+    const query = campaignId ? `?campaignId=${campaignId}` : '';
     return this.request<{ data: any[] }>(`/donation-packages${query}`);
   }
 

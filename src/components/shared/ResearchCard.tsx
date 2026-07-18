@@ -91,6 +91,14 @@ export default function ResearchCard({ post, compact = false }: ResearchCardProp
   });
 
   useEffect(() => {
+    setPreview((current) => ({
+      ...current,
+      imageUrl: post.previewImageUrl || current.imageUrl,
+      description: post.previewDescription ?? current.description,
+    }));
+  }, [post.previewImageUrl, post.previewDescription]);
+
+  useEffect(() => {
     if (!post.publicationUrl || post.previewImageUrl) return;
 
     let cancelled = false;

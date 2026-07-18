@@ -1,0 +1,122 @@
+import { useEffect, useState } from 'react';
+import { Link, useSearchParams } from 'react-router';
+import { verifyChapaPayment } from '@/lib/payments/chapa';
+import type { PaymentRecord } from '@/lib/payments/types';
+import PageHero from '@/components/shared/PageHero';
+
+async function verifyWithRetry(txRef: string, attempts = 5): Promise<PaymentRecord> {
+  let lastError: Error | null = null;
+
+  for (let i = 0; i < attempts; i += 1) {
+    try {
+      return await verifyChapaPayment(txRef);
+    } catch (error) {
+      lastError = error instanceof Error ? error : new Error('Verification failed');
+      const pending =
+        lastError.message.toLowerCase().includes('not paid') ||
+        lastError.message.toLowerCase().includes('not found');
+      if (!pending || i === attempts - 1) break;
+      await new Promise((resolve) => setTimeout(resolve, 2000));
+    }
+  }
+
+  throw lastError || new Error('Could not verify payment');
+}
+
+export default function DonateSuccessPage() {
+  const [searchParams] = useSearchParams();
+  const txRef = searchParams.get('trx_ref') || searchParams.get('tx_ref');
+  const returnStatus = searchParams.get('status');
+  const [payment, setPayment] = useState<PaymentRecord | null>(null);
+  const [loading, setLoading] = useState(Boolean(txRef && returnStatus !== 'failed'));
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!txRef) return;
+
+    if (returnStatus === 'failed' || returnStatus === 'cancelled') {
+      setLoading(false);
+      setPayment({
+        id: '',
+        tx_ref: txRef,
+        provider: 'chapa',
+        donor_email: '',
+        amount: 0,
+        currency: 'ETB',
+        donation_type: 'general',
+        status: returnStatus === 'cancelled' ? 'cancelled' : 'failed',
+        created_at: new Date().toISOString(),
+      });
+      return;
+    }
+
+    verifyWithRetry(txRef)
+      .then(setPayment)
+      .catch((err: Error) => setError(err.message))
+      .finally(() => setLoading(false));
+  }, [txRef, returnStatus]);
+
+  const succeeded = payment?.status === 'success';
+
+  return (
+    <div className="min-h-screen bg-gray-50">
+      <PageHero
+        title="Donation"
+        subtitle={succeeded ? 'Thank you for your gift' : 'Payment status'}
+      />
+      <div className="max-w-xl mx-auto px-4 py-12">
+        {loading && (
+          <div className="bg-white rounded-xl border p-8 text-center text-gray-500">
+            Verifying your payment...
+          </div>
+        )}
+
+        {!loading && error && (
+          <div className="bg-white rounded-xl border border-red-100 p-8 text-center">
+            <p className="text-red-600 font-medium">Could not verify payment</p>
+            <p className="text-sm text-gray-500 mt-2">{error}</p>
+            <Link to="/donate" className="inline-block mt-6 text-brand-yellow font-medium">
+              Return to donate
+            </Link>
+          </div>
+        )}
+
+        {!loading && !error && payment && (
+          <div className="bg-white rounded-xl border p-8 text-center">
+            {succeeded ? (
+              <>
+                <div className="text-4xl mb-4">🙏</div>
+                <h1 className="text-2xl font-bold text-gray-900">Thank you!</h1>
+                <p className="text-gray-600 mt-2">
+                  Your donation of {payment.currency} {payment.amount} was received successfully.
+                </p>
+                <p className="text-xs text-gray-400 mt-4 font-mono">Ref: {payment.tx_ref}</p>
+              </>
+            ) : (
+              <>
+                <h1 className="text-xl font-bold text-gray-900">Payment {payment.status}</h1>
+                <p className="text-gray-600 mt-2">
+                  {payment.status === 'failed'
+                    ? 'Your payment did not complete. Please try again or contact us if you need help.'
+                    : `Your payment is ${payment.status}. Contact us if you need help.`}
+                </p>
+              </>
+            )}
+            <Link to="/" className="inline-block mt-8 text-brand-yellow font-medium">
+              Back to home
+            </Link>
+          </div>
+        )}
+
+        {!loading && !error && !payment && !txRef && (
+          <div className="bg-white rounded-xl border p-8 text-center">
+            <p className="text-gray-600">No payment reference found.</p>
+            <Link to="/donate" className="inline-block mt-6 text-brand-yellow font-medium">
+              Make a donation
+            </Link>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

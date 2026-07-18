@@ -118,6 +118,9 @@ export async function runMigrations() {
     '019_research_team_members.sql',
     '020_research_link_preview.sql',
     '021_video_standalone.sql',
+    '022_seed_donation_packages.sql',
+    '023_chapa_payments.sql',
+    '024_usd_to_etb_rate.sql',
   ];
 
   for (const migration of migrations) {
