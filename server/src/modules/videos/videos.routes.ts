@@ -55,6 +55,20 @@ router.post('/parse-youtube-url', async (req, res, next) => {
 });
 
 // Public list — published videos that are standalone or still linked to content
+router.get('/tiktok-thumbnail/:id', async (req, res, next) => {
+  try {
+    const thumbnailUrl = await videosService.resolveTikTokThumbnail(String(req.params.id));
+    if (!thumbnailUrl) {
+      return res.status(404).json({ success: false, error: 'TikTok thumbnail not available' });
+    }
+
+    res.set('Cache-Control', 'no-store');
+    return res.redirect(302, thumbnailUrl);
+  } catch (error) {
+    return next(error);
+  }
+});
+
 router.get('/', async (req, res, next) => {
   try {
     const { featured, category, limit = '100', offset = '0' } = req.query;

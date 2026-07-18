@@ -68,7 +68,7 @@ export default function FinalCTA() {
 
           <div className="grid grid-cols-2 gap-6">
             <div className="rounded-3xl overflow-hidden h-[180px] md:h-[230px]">
-              <OptimizedImage src="/images/cta-equipment.jpg" alt="ENT medical equipment" width={600} className="w-full h-full object-cover" />
+              <OptimizedImage src={hp.ctaEquipmentImage} alt="ENT medical equipment" width={600} className="w-full h-full object-cover" />
             </div>
             <div className="rounded-3xl overflow-hidden h-[180px] md:h-[230px]">
               <OptimizedImage src="/images/Consultations Completed.jpg" alt="Consultations completed at ENT clinic" width={600} className="w-full h-full object-cover" />

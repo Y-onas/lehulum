@@ -8,6 +8,17 @@ import {
   syncLinkedVideos,
 } from '../videos/video-sync.service.js';
 
+const CAMPAIGN_RAISED_FROM_PAYMENTS = `
+  COALESCE(
+    (
+      SELECT SUM(pt.amount::numeric)
+      FROM payment_transactions pt
+      WHERE pt.campaign_id = c.id AND pt.status = 'success'
+    ),
+    0
+  ) AS raised_amount
+`;
+
 export async function listCampaigns(filters: {
   status?: string;
   featured?: boolean;
@@ -32,7 +43,8 @@ export async function listCampaigns(filters: {
           WHERE cv.campaign_id = c.id
         ),
         ARRAY[]::text[]
-      ) AS video_ids
+      ) AS video_ids,
+      ${CAMPAIGN_RAISED_FROM_PAYMENTS}
     FROM campaigns c
     LEFT JOIN locations l ON c.location_id = l.id
     LEFT JOIN media_assets mh ON c.hero_image_id = mh.id
@@ -78,7 +90,8 @@ export async function listCampaigns(filters: {
 
 export async function getCampaignById(id: string) {
   const campaign = await queryOne(
-    `SELECT c.*, l.name as location_name, mh.secure_url as hero_image_url
+    `SELECT c.*, l.name as location_name, mh.secure_url as hero_image_url,
+            ${CAMPAIGN_RAISED_FROM_PAYMENTS}
      FROM campaigns c
      LEFT JOIN locations l ON c.location_id = l.id
      LEFT JOIN media_assets mh ON c.hero_image_id = mh.id
@@ -141,8 +154,7 @@ export async function createCampaign(data: any, createdBy: string) {
      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $15)`,
     [
       id, data.title, slug, data.summary || null, data.description || null,
-      data.heroImageId || null, data.locationId || null, data.goalAmount || null,
-      data.raisedAmountManual || 0, data.currency || 'ETB',
+      data.heroImageId || null, data.locationId || null,       data.goalAmount || null, 0, data.currency || 'ETB',
       data.startDate || null, data.endDate || null, data.featured || false,
       data.status || 'draft', createdBy
     ]
@@ -151,6 +163,7 @@ export async function createCampaign(data: any, createdBy: string) {
   if (data.linkedVideos !== undefined) {
     const videoIds = await syncLinkedVideos(data.linkedVideos, {
       title: data.title,
+      category: 'campaign',
       locationId: data.locationId || null,
       published: isPublishedCampaignStatus(data.status || 'draft'),
       createdBy,
@@ -173,7 +186,7 @@ export async function updateCampaign(id: string, data: any, updatedBy: string) {
 
   const allowedFields = [
     'title', 'summary', 'description', 'hero_image_id', 'location_id',
-    'goal_amount', 'raised_amount_manual', 'currency', 'start_date', 'end_date',
+    'goal_amount', 'currency', 'start_date', 'end_date',
     'featured', 'status'
   ];
 
@@ -208,6 +221,7 @@ export async function updateCampaign(id: string, data: any, updatedBy: string) {
 
     const videoIds = await syncLinkedVideos(data.linkedVideos, {
       title: data.title || campaignMeta?.title,
+      category: 'campaign',
       locationId: data.locationId ?? campaignMeta?.location_id ?? null,
       published: isPublishedCampaignStatus(data.status || campaignMeta?.status),
       createdBy: updatedBy,

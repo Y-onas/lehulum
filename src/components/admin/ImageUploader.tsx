@@ -5,6 +5,7 @@ import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { IMAGE_WIDTHS, optimizeImageSrc } from '@/lib/image';
 import { IMAGE_UPLOAD_ACCEPT, IMAGE_UPLOAD_LABEL, getImageUploadRejectReason, isAllowedImageFile, prepareImageForUpload } from '@/lib/imageUpload';
+import { getAdminAuthToken } from '@/lib/adminAuthToken';
 
 interface ImageUploaderProps {
   value?: string;
@@ -93,7 +94,7 @@ export default function ImageUploader({ value, onChange, label, currentImageUrl,
   const loadMedia = async (requestedFolder?: string) => {
     try {
       setLoadingMedia(true);
-      const token = await getToken();
+      const token = await getAdminAuthToken(getToken);
       const folderQuery =
         requestedFolder && requestedFolder !== 'all'
           ? `&folder=${encodeURIComponent(requestedFolder)}`
@@ -253,7 +254,7 @@ export default function ImageUploader({ value, onChange, label, currentImageUrl,
       formData.append('folder', folder);
       formData.append('altText', label);
 
-      const token = await getToken();
+      const token = await getAdminAuthToken(getToken);
       const response = await fetch(`${import.meta.env.VITE_API_URL || '/api'}/media`, {
         method: 'POST',
         headers: {

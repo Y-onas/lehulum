@@ -1,19 +1,21 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { ExternalLink, Calendar, FileText } from 'lucide-react';
 import type { SectionPost } from '@/types/content';
+import { optimizeImageSrc } from '@/lib/image';
 import { authorNames, formatResearchDate, getResearchSource } from '@/lib/research';
 
 const API_BASE = import.meta.env.VITE_API_URL || '/api';
 
 function previewImageSrc(imageUrl?: string): string | undefined {
   if (!imageUrl) return undefined;
-  // Only Cloudinary URLs are safe to load directly in the browser.
-  if (imageUrl.includes('res.cloudinary.com')) {
-    return imageUrl;
-  }
+
+  const optimized = optimizeImageSrc(imageUrl, { width: 320 });
+  if (optimized) return optimized;
+
   if (/^https?:\/\//i.test(imageUrl)) {
     return `${API_BASE}/link-preview/image?url=${encodeURIComponent(imageUrl)}`;
   }
+
   return imageUrl;
 }
 
@@ -83,40 +85,38 @@ export default function ResearchCard({ post, compact = false }: ResearchCardProp
   const source = getResearchSource(post);
   const date = formatResearchDate(post.publishedDate || post.createdAt);
   const authors = authorNames(post);
+  const manualImageUrl = useMemo(
+    () => post.previewImageUrl?.trim() || undefined,
+    [post.previewImageUrl],
+  );
 
-  const [preview, setPreview] = useState<PreviewState>({
-    imageUrl: post.previewImageUrl,
+  const [fetchedPreview, setFetchedPreview] = useState<PreviewState>({
+    imageUrl: undefined,
     description: post.previewDescription,
     loading: false,
   });
 
   useEffect(() => {
-    setPreview((current) => ({
-      ...current,
-      imageUrl: post.previewImageUrl || current.imageUrl,
-      description: post.previewDescription ?? current.description,
-    }));
-  }, [post.previewImageUrl, post.previewDescription]);
-
-  useEffect(() => {
-    if (!post.publicationUrl || post.previewImageUrl) return;
+    if (manualImageUrl || !post.publicationUrl) {
+      return;
+    }
 
     let cancelled = false;
-    setPreview((current) => ({ ...current, loading: true }));
+    setFetchedPreview((current) => ({ ...current, loading: true }));
 
     fetch(`${API_BASE}/link-preview?url=${encodeURIComponent(post.publicationUrl)}`)
       .then((res) => (res.ok ? res.json() : null))
       .then((json) => {
         if (cancelled || !json?.data) return;
-        setPreview({
-          imageUrl: json.data.imageUrl || post.previewImageUrl || undefined,
+        setFetchedPreview({
+          imageUrl: json.data.imageUrl || undefined,
           description: json.data.description || post.previewDescription || undefined,
           loading: false,
         });
       })
       .catch(() => {
         if (!cancelled) {
-          setPreview((current) => ({
+          setFetchedPreview((current) => ({
             ...current,
             loading: false,
           }));
@@ -126,7 +126,10 @@ export default function ResearchCard({ post, compact = false }: ResearchCardProp
     return () => {
       cancelled = true;
     };
-  }, [post.publicationUrl, post.previewImageUrl, post.previewDescription]);
+  }, [manualImageUrl, post.publicationUrl, post.previewDescription]);
+
+  const imageUrl = manualImageUrl || fetchedPreview.imageUrl;
+  const loadingPreview = !manualImageUrl && fetchedPreview.loading;
 
   const cardClass = `group block rounded-2xl border border-gray-200 bg-white transition-all duration-200 hover:border-[#F5C400]/50 hover:shadow-[0_8px_30px_rgba(0,0,0,0.06)] ${
     compact ? 'p-4' : 'p-5 sm:p-6'
@@ -179,8 +182,8 @@ export default function ResearchCard({ post, compact = false }: ResearchCardProp
         </div>
 
         <PreviewThumbnail
-          imageUrl={preview.imageUrl}
-          loading={preview.loading}
+          imageUrl={imageUrl}
+          loading={loadingPreview}
           compact={compact}
         />
       </div>

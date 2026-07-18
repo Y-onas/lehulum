@@ -28,7 +28,7 @@ export function getChapaConfig(): ChapaConfig | null {
     baseUrl: process.env.CHAPA_BASE_URL?.trim() || 'https://api.chapa.co/v1',
     callbackUrl:
       process.env.CHAPA_CALLBACK_URL?.trim() || `${apiUrl}/api/payments/chapa/callback`,
-    returnUrl: process.env.CHAPA_RETURN_URL?.trim() || `${appUrl}/donate/success`,
+    returnUrl: process.env.CHAPA_RETURN_URL?.trim() || `${appUrl}/donate/callback`,
   };
 }
 

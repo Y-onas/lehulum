@@ -1,8 +1,9 @@
 import { query, queryOne } from '../../config/database.js';
 import { parseVideoUrl } from './video-url.service.js';
-import { fetchTikTokThumbnail } from './tiktok.service.js';
+import { fetchTikTokThumbnail, isLikelyExpiredTikTokThumbnail, normalizeTikTokUrl } from './tiktok.service.js';
 import { ApiError } from '../../shared/middleware/error.middleware.js';
 import { pruneOrphanSyncedVideos, VIDEO_IS_LINKED_SQL } from './video-sync.service.js';
+import { isVideoGroup, VIDEO_GROUP_SQL } from '../../shared/video-categories.js';
 
 export interface VideoSource {
   type: 'work' | 'campaign' | 'story' | 'telehealth' | 'research';
@@ -228,7 +229,7 @@ export async function listPublicVideos(filters: {
 }) {
   await pruneOrphanSyncedVideos();
 
-  let sql = `SELECT v.* FROM videos v WHERE v.published = true AND ${VIDEO_IS_LINKED_SQL}`;
+  let sql = `SELECT v.*, (${VIDEO_GROUP_SQL}) AS video_group FROM videos v WHERE v.published = true AND ${VIDEO_IS_LINKED_SQL}`;
   const params: any[] = [];
   let paramIndex = 1;
 
@@ -239,7 +240,11 @@ export async function listPublicVideos(filters: {
   }
 
   if (filters.category) {
-    sql += ` AND v.category = $${paramIndex}`;
+    if (isVideoGroup(filters.category)) {
+      sql += ` AND (${VIDEO_GROUP_SQL}) = $${paramIndex}`;
+    } else {
+      sql += ` AND v.category = $${paramIndex}`;
+    }
     params.push(filters.category);
     paramIndex++;
   }
@@ -362,6 +367,39 @@ export async function updateVideo(id: string, updates: any) {
   const video = await queryOne('SELECT * FROM videos WHERE id = $1', [id]);
   const sources = await getVideoSources(id, video.youtube_video_id);
   return { ...video, sources };
+}
+
+export async function resolveTikTokThumbnail(videoId: string): Promise<string | null> {
+  const video = await queryOne<{ id: string; platform: string; youtube_url: string; thumbnail_url: string | null }>(
+    'SELECT id, platform, youtube_url, thumbnail_url FROM videos WHERE id = $1',
+    [videoId]
+  );
+
+  if (!video || video.platform !== 'tiktok') {
+    return null;
+  }
+
+  const canonicalUrl = normalizeTikTokUrl(video.youtube_url);
+  const cached = video.thumbnail_url;
+  if (cached && !isLikelyExpiredTikTokThumbnail(cached)) {
+    return cached;
+  }
+
+  const fresh = await fetchTikTokThumbnail(canonicalUrl);
+  if (!fresh) {
+    return cached;
+  }
+
+  await query(
+    `UPDATE videos
+     SET youtube_url = $1,
+         thumbnail_url = $2,
+         updated_at = CURRENT_TIMESTAMP
+     WHERE id = $3`,
+    [canonicalUrl, fresh, videoId]
+  );
+
+  return fresh;
 }
 
 export async function deleteVideo(id: string) {

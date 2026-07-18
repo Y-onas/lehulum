@@ -121,6 +121,9 @@ export async function runMigrations() {
     '022_seed_donation_packages.sql',
     '023_chapa_payments.sql',
     '024_usd_to_etb_rate.sql',
+    '026_home_page_config.sql',
+    '027_home_page_impact_help_images.sql',
+    '028_footer_links_marquee.sql',
   ];
 
   for (const migration of migrations) {

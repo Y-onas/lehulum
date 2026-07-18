@@ -1,5 +1,6 @@
 import { DEFAULT_ABOUT_PAGE_CONFIG } from '@/lib/aboutPageDefaults';
 import { DEFAULT_CONTACT_PAGE_CONFIG } from '@/lib/contactPageDefaults';
+import { DEFAULT_HOME_PAGE_IMAGES } from '@/lib/homePageImages';
 import { DEFAULT_FOOTER_MARQUEE_WORDS } from '@/lib/footerDefaults';
 
 /** Empty CMS shell — public site shows only what you create in admin / API. */
@@ -38,6 +39,8 @@ export const emptyCMSData: CMSData = {
     donationCtaHeadline: '',
     donationCtaBody: '',
     donationCtaImage: '',
+    ctaEquipmentImage: '',
+    howToHelpCardImages: [],
     faqItems: [],
     partners: [],
   },
@@ -59,7 +62,9 @@ export const emptyCMSData: CMSData = {
     youtubeChannel: '',
     footerMarqueeWords: [...DEFAULT_FOOTER_MARQUEE_WORDS],
     footerLinks: [],
+    footerText: '',
     aboutPage: { ...DEFAULT_ABOUT_PAGE_CONFIG },
     contactPage: { ...DEFAULT_CONTACT_PAGE_CONFIG },
+    homePage: { ...DEFAULT_HOME_PAGE_IMAGES },
   },
 };

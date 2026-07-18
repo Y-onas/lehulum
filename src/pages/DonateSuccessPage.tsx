@@ -1,25 +1,52 @@
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { verifyChapaPayment } from '@/lib/payments/chapa';
-import type { PaymentRecord } from '@/lib/payments/types';
+import { completeInOpener } from '@/lib/payments/checkoutWindow';
+import { getCheckoutCancelPath } from '@/lib/donate/checkoutParams';
+import type { PaymentRecord, PaymentStatus } from '@/lib/payments/types';
 import PageHero from '@/components/shared/PageHero';
 
-async function verifyWithRetry(txRef: string, attempts = 5): Promise<PaymentRecord> {
+const TERMINAL_PAYMENT_STATUSES: PaymentStatus[] = ['success', 'failed', 'cancelled'];
+
+function isTerminalPaymentStatus(status: PaymentStatus): boolean {
+  return TERMINAL_PAYMENT_STATUSES.includes(status);
+}
+
+async function verifyWithRetry(
+  txRef: string,
+  attempts = 8,
+  delayMs = 2000
+): Promise<PaymentRecord> {
+  let lastPayment: PaymentRecord | null = null;
   let lastError: Error | null = null;
 
   for (let i = 0; i < attempts; i += 1) {
     try {
-      return await verifyChapaPayment(txRef);
+      const payment = await verifyChapaPayment(txRef);
+      lastPayment = payment;
+
+      if (isTerminalPaymentStatus(payment.status)) {
+        return payment;
+      }
+
+      if (i < attempts - 1) {
+        await new Promise((resolve) => setTimeout(resolve, delayMs));
+        continue;
+      }
+
+      return payment;
     } catch (error) {
       lastError = error instanceof Error ? error : new Error('Verification failed');
-      const pending =
+      const retryable =
         lastError.message.toLowerCase().includes('not paid') ||
         lastError.message.toLowerCase().includes('not found');
-      if (!pending || i === attempts - 1) break;
-      await new Promise((resolve) => setTimeout(resolve, 2000));
+
+      if (!retryable || i === attempts - 1) break;
+      await new Promise((resolve) => setTimeout(resolve, delayMs));
     }
   }
 
+  if (lastPayment) return lastPayment;
   throw lastError || new Error('Could not verify payment');
 }
 
@@ -28,11 +55,15 @@ export default function DonateSuccessPage() {
   const txRef = searchParams.get('trx_ref') || searchParams.get('tx_ref');
   const returnStatus = searchParams.get('status');
   const [payment, setPayment] = useState<PaymentRecord | null>(null);
-  const [loading, setLoading] = useState(Boolean(txRef && returnStatus !== 'failed'));
+  const [loading, setLoading] = useState(
+    Boolean(txRef && returnStatus !== 'failed' && returnStatus !== 'cancelled')
+  );
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!txRef) return;
+
+    let cancelled = false;
 
     if (returnStatus === 'failed' || returnStatus === 'cancelled') {
       setLoading(false);
@@ -51,10 +82,36 @@ export default function DonateSuccessPage() {
     }
 
     verifyWithRetry(txRef)
-      .then(setPayment)
-      .catch((err: Error) => setError(err.message))
-      .finally(() => setLoading(false));
+      .then((p) => {
+        if (!cancelled) setPayment(p);
+      })
+      .catch((err: unknown) => {
+        if (!cancelled) {
+          setError(err instanceof Error ? err.message : 'Could not verify payment');
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
   }, [txRef, returnStatus]);
+
+  useEffect(() => {
+    if (loading || error || !payment) return;
+
+    if (payment.status === 'success') {
+      const path = `${window.location.pathname}${window.location.search}`;
+      if (completeInOpener(path)) return;
+      return;
+    }
+
+    if (payment.status === 'cancelled' || payment.status === 'failed') {
+      completeInOpener(getCheckoutCancelPath());
+    }
+  }, [payment, loading, error]);
 
   const succeeded = payment?.status === 'success';
 

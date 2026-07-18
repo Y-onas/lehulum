@@ -6,6 +6,8 @@ import type {
   ChapaVerifyResponse,
 } from './chapa.types.js';
 
+const CHAPA_REQUEST_TIMEOUT_MS = 15_000;
+
 async function chapaRequest<T>(
   path: string,
   options: RequestInit = {}
@@ -15,16 +17,28 @@ async function chapaRequest<T>(
     throw new ApiError(503, 'Chapa payment is not configured');
   }
 
-  const response = await fetch(`${config.baseUrl}${path}`, {
-    ...options,
-    headers: {
-      Authorization: `Bearer ${config.secretKey}`,
-      'Content-Type': 'application/json',
-      ...(options.headers as Record<string, string> | undefined),
-    },
-  });
-
-  const rawText = await response.text();
+  let response: Response;
+  let rawText: string;
+  try {
+    response = await fetch(`${config.baseUrl}${path}`, {
+      ...options,
+      headers: {
+        Authorization: `Bearer ${config.secretKey}`,
+        'Content-Type': 'application/json',
+        ...(options.headers as Record<string, string> | undefined),
+      },
+      signal: AbortSignal.timeout(CHAPA_REQUEST_TIMEOUT_MS),
+    });
+    rawText = await response.text();
+  } catch (error) {
+    if (
+      error instanceof Error &&
+      (error.name === 'TimeoutError' || error.name === 'AbortError')
+    ) {
+      throw new ApiError(504, 'Chapa request timed out');
+    }
+    throw error;
+  }
   let body: {
     message?: string | Record<string, string[]>;
     status?: string;

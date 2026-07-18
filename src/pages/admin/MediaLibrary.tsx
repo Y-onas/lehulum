@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Image, Upload, Grid, List, Trash2, Edit3 } from 'lucide-react';
 import { useAuth } from '@clerk/clerk-react';
+import { getAdminAuthToken } from '@/lib/adminAuthToken';
 import { toast } from 'sonner';
 import PageHeader from '@/components/admin/shared/PageHeader';
 import LoadingSpinner from '@/components/admin/shared/LoadingSpinner';
@@ -106,7 +107,7 @@ export default function MediaLibrary() {
 
     try {
       setUploading(true);
-      const token = await getToken();
+      const token = await getAdminAuthToken(getToken);
       const formData = new FormData();
       formData.append('file', uploadFile);
       formData.append('folder', 'media-library');

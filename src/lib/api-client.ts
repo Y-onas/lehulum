@@ -6,6 +6,7 @@
 import { useMemo } from 'react';
 import { useAuth } from '@clerk/clerk-react';
 import { ApiValidationError } from '@/lib/api-errors';
+import { getAdminAuthToken } from '@/lib/adminAuthToken';
 
 const API_BASE = import.meta.env.VITE_API_URL || '/api';
 
@@ -52,7 +53,7 @@ class AdminAPIClient {
     return this.request<T>(endpoint, { token });
   }
 
-  async post<T>(endpoint: string, data: any, token?: string): Promise<T> {
+  async post<T, B = unknown>(endpoint: string, data: B, token?: string): Promise<T> {
     return this.request<T>(endpoint, {
       method: 'POST',
       body: JSON.stringify(data),
@@ -60,7 +61,7 @@ class AdminAPIClient {
     });
   }
 
-  async put<T>(endpoint: string, data: any, token?: string): Promise<T> {
+  async put<T, B = unknown>(endpoint: string, data: B, token?: string): Promise<T> {
     return this.request<T>(endpoint, {
       method: 'PUT',
       body: JSON.stringify(data),
@@ -68,7 +69,7 @@ class AdminAPIClient {
     });
   }
 
-  async patch<T>(endpoint: string, data: any, token?: string): Promise<T> {
+  async patch<T, B = unknown>(endpoint: string, data: B, token?: string): Promise<T> {
     return this.request<T>(endpoint, {
       method: 'PATCH',
       body: JSON.stringify(data),
@@ -94,23 +95,23 @@ export function useAdminAPI() {
   return useMemo(
     () => ({
       get: async <T,>(endpoint: string) => {
-        const token = await getToken();
+        const token = await getAdminAuthToken(getToken);
         return adminAPI.get<T>(endpoint, token || undefined);
       },
-      post: async <T,>(endpoint: string, data: any) => {
-        const token = await getToken();
-        return adminAPI.post<T>(endpoint, data, token || undefined);
+      post: async <T, B = unknown>(endpoint: string, data: B) => {
+        const token = await getAdminAuthToken(getToken);
+        return adminAPI.post<T, B>(endpoint, data, token || undefined);
       },
-      put: async <T,>(endpoint: string, data: any) => {
-        const token = await getToken();
-        return adminAPI.put<T>(endpoint, data, token || undefined);
+      put: async <T, B = unknown>(endpoint: string, data: B) => {
+        const token = await getAdminAuthToken(getToken);
+        return adminAPI.put<T, B>(endpoint, data, token || undefined);
       },
-      patch: async <T,>(endpoint: string, data: any) => {
-        const token = await getToken();
-        return adminAPI.patch<T>(endpoint, data, token || undefined);
+      patch: async <T, B = unknown>(endpoint: string, data: B) => {
+        const token = await getAdminAuthToken(getToken);
+        return adminAPI.patch<T, B>(endpoint, data, token || undefined);
       },
       delete: async <T,>(endpoint: string) => {
-        const token = await getToken();
+        const token = await getAdminAuthToken(getToken);
         return adminAPI.delete<T>(endpoint, token || undefined);
       },
     }),

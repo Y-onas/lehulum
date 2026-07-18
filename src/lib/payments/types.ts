@@ -31,8 +31,9 @@ export interface PaymentRecord {
   tx_ref: string;
   provider: string;
   donor_email: string;
-  donor_first_name?: string;
-  donor_last_name?: string;
+  donor_first_name?: string | null;
+  donor_last_name?: string | null;
+  message?: string | null;
   amount: number | string;
   currency: string;
   donation_type: DonationPaymentType;

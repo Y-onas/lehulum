@@ -17,6 +17,7 @@ interface CampaignRow {
   hero_image_url?: string;
   location_name?: string;
   goal_amount?: string | number;
+  raised_amount?: string | number;
   raised_amount_manual?: string | number;
   currency?: string;
   featured?: boolean;
@@ -151,7 +152,7 @@ export default function Campaigns() {
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {filtered.map((campaign) => {
-            const raised = asNumber(campaign.raised_amount_manual);
+            const raised = asNumber(campaign.raised_amount ?? campaign.raised_amount_manual);
             const goal = asNumber(campaign.goal_amount);
             const percent = goal > 0 ? Math.min(100, Math.round((raised / goal) * 100)) : 0;
             const packageCount = asNumber(campaign.package_count);
@@ -192,7 +193,7 @@ export default function Campaigns() {
                   </p>
                   <div className="mt-3">
                     <div className="flex items-center justify-between text-[11px] mb-1">
-                      <span className="text-gray-500">{formatMoney(raised, campaign.currency)} raised</span>
+                      <span className="text-gray-500">{formatMoney(raised, campaign.currency)} via Chapa</span>
                       <span className="text-gray-700 font-medium">{percent}%</span>
                     </div>
                     <div className="w-full h-1.5 bg-gray-100 rounded-full overflow-hidden">

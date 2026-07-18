@@ -16,7 +16,8 @@ import OurWorkPage from './pages/OurWorkPage.tsx';
 import WorkDetailPage from './pages/WorkDetailPage.tsx';
 import CampaignsPage from './pages/CampaignsPage.tsx';
 import CampaignDetailPage from './pages/CampaignDetailPage.tsx';
-import DonatePage from './pages/DonatePage.tsx';
+import DonateCheckoutPage from './pages/DonateCheckoutPage.tsx';
+import DonateCheckoutRedirect from './components/donate/DonateCheckoutRedirect.tsx';
 import DonateSuccessPage from './pages/DonateSuccessPage.tsx';
 import DonateCallbackPage from './pages/DonateCallbackPage.tsx';
 import StoriesPage from './pages/StoriesPage.tsx';
@@ -65,12 +66,12 @@ import Payments from './pages/admin/Payments.tsx';
 import ContactSubmissions from './pages/admin/ContactSubmissions.tsx';
 import OutreachRequests from './pages/admin/OutreachRequests.tsx';
 import Settings from './pages/admin/Settings.tsx';
-import SettingsSEO from './pages/admin/SettingsSEO.tsx';
 import SettingsRoles from './pages/admin/SettingsRoles.tsx';
 import SettingsFooter from './pages/admin/SettingsFooter.tsx';
 import SettingsPayments from './pages/admin/SettingsPayments.tsx';
 import AboutPageEditor from './pages/admin/AboutPageEditor.tsx';
 import ContactPageEditor from './pages/admin/ContactPageEditor.tsx';
+import HomePageEditor from './pages/admin/HomePageEditor.tsx';
 import PartnersPage from './pages/admin/PartnersPage.tsx';
 import AuditLog from './pages/admin/AuditLog.tsx';
 import Campaigns from './pages/admin/Campaigns.tsx';
@@ -115,7 +116,8 @@ createRoot(document.getElementById('root')!).render(
             <Route path="/our-work/:slug" element={<WorkDetailPage />} />
             <Route path="/campaigns" element={<CampaignsPage />} />
             <Route path="/campaigns/:slug" element={<CampaignDetailPage />} />
-            <Route path="/donate" element={<DonatePage />} />
+            <Route path="/donate" element={<DonateCheckoutPage />} />
+            <Route path="/donate/checkout" element={<DonateCheckoutRedirect />} />
             <Route path="/donate/success" element={<DonateSuccessPage />} />
             <Route path="/donate/callback" element={<DonateCallbackPage />} />
             <Route path="/stories" element={<StoriesPage />} />
@@ -165,6 +167,7 @@ createRoot(document.getElementById('root')!).render(
               <Route path="reports" element={<Reports />} />
               <Route path="faq" element={<FaqAdmin />} />
               <Route path="pages" element={<StaticPages />} />
+              <Route path="pages/home" element={<HomePageEditor />} />
               <Route path="pages/about" element={<AboutPageEditor />} />
               <Route path="pages/contact" element={<ContactPageEditor />} />
               <Route path="pages/partners" element={<PartnersPage />} />
@@ -203,7 +206,6 @@ createRoot(document.getElementById('root')!).render(
               {/* System */}
               <Route path="settings" element={<Settings />} />
               <Route path="settings/payments" element={<SettingsPayments />} />
-              <Route path="settings/seo" element={<SettingsSEO />} />
               <Route path="settings/roles" element={<SettingsRoles />} />
               <Route path="settings/footer" element={<SettingsFooter />} />
               <Route path="audit-log" element={<AuditLog />} />

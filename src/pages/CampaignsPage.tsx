@@ -8,7 +8,7 @@ import { useCampaigns } from '@/contexts/CMSContext';
 
 export default function CampaignsPage() {
   const campaigns = useCampaigns();
-  const [filter, setFilter] = useState<'all' | 'active' | 'completed'>('all');
+  const [filter, setFilter] = useState<'all' | 'active' | 'completed'>('active');
   const filtered = campaigns.filter((c) => {
     if (filter === 'active') return c.active && !c.completed;
     if (filter === 'completed') return c.completed;

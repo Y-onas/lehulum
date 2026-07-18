@@ -169,7 +169,9 @@ export default function TeamMemberEditor() {
       errors.name = 'Name is required.';
     }
 
-    if (form.email.trim() && !isValidEmail(form.email)) {
+    if (!form.email.trim()) {
+      errors.email = 'Email is required.';
+    } else if (!isValidEmail(form.email)) {
       errors.email = 'Enter a valid email address, e.g. name@example.org';
     }
 
@@ -197,8 +199,8 @@ export default function TeamMemberEditor() {
       specialty: form.specialty || undefined,
       bio: form.bio || undefined,
       imageId: form.imageId || undefined,
-      email: form.email || undefined,
-      phone: form.phone || undefined,
+      email: form.email.trim(),
+      phone: form.phone.trim() ? form.phone.trim() : null,
       departmentId: form.departmentId || undefined,
       qualifications: form.qualifications || undefined,
       yearsExperience: form.yearsExperience ? parseInt(form.yearsExperience, 10) : undefined,
@@ -445,6 +447,7 @@ export default function TeamMemberEditor() {
                     <Input
                       id="email"
                       type="email"
+                      required
                       value={form.email}
                       onChange={(e) => {
                         setForm((current) => ({ ...current, email: e.target.value }));
@@ -464,7 +467,7 @@ export default function TeamMemberEditor() {
                     )}
                   </div>
                   <div>
-                    <Label htmlFor="phone">Phone</Label>
+                    <Label htmlFor="phone">Phone (optional)</Label>
                     <Input
                       id="phone"
                       value={form.phone}

@@ -91,6 +91,7 @@ export class StoriesService {
 
     await syncContentBlockVideos(blocks || [], {
       title: input.title || story.title,
+      category: 'story',
       locationId: input.locationId ?? story.location_id ?? null,
       published: isPublishedStoryStatus(input.status || story.status),
       createdBy: userId,

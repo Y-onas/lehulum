@@ -1,8 +1,30 @@
 import { resolveCmsImageFromSources } from '@/lib/cmsImage';
-import type { Article, FaqItem, HomepageConfig, ImpactStat, Partner, SiteSettings, Work } from '@/types/content';
+import {
+  DEFAULT_HOME_PAGE_IMAGES,
+  mergeHomePageConfig,
+  normalizeHomePageConfig,
+} from '@/lib/homePageImages';
+import type {
+  Article,
+  FaqItem,
+  HomePageImagesConfig,
+  HomepageConfig,
+  ImpactStat,
+  Partner,
+  SiteSettings,
+  Work,
+} from '@/types/content';
 
-export const PATIENTS_SCREENED_IMAGE = '/images/Patients Screened.jpg';
-export const CONSULTATIONS_COMPLETED_IMAGE = '/images/Consultations Completed.jpg';
+export {
+  DEFAULT_HOME_PAGE_IMAGES,
+  mergeHomePageConfig,
+  normalizeHomePageConfig,
+  pickHomePageImagesForStore,
+} from '@/lib/homePageImages';
+
+export const PATIENTS_SCREENED_IMAGE = DEFAULT_HOME_PAGE_IMAGES.impactStatImages.patientsScreened;
+export const CONSULTATIONS_COMPLETED_IMAGE =
+  DEFAULT_HOME_PAGE_IMAGES.impactStatImages.consultationsCompleted;
 
 export const DEFAULT_IMPACT_STATS: ImpactStat[] = [
   {
@@ -10,21 +32,21 @@ export const DEFAULT_IMPACT_STATS: ImpactStat[] = [
     number: '2,400+',
     label: 'Patients Screened',
     description: 'Across mobile clinics and screening missions.',
-    image: PATIENTS_SCREENED_IMAGE,
+    image: DEFAULT_HOME_PAGE_IMAGES.impactStatImages.patientsScreened,
   },
   {
     id: 'default-s2',
     number: '25+',
     label: 'Communities Reached',
     description: 'Towns and regions served across Africa.',
-    image: '/images/impact-2.jpg',
+    image: DEFAULT_HOME_PAGE_IMAGES.impactStatImages.communitiesReached,
   },
   {
     id: 'default-s3',
     number: '680+',
     label: 'Consultations Completed',
     description: 'Specialist ENT consultations delivered.',
-    image: CONSULTATIONS_COMPLETED_IMAGE,
+    image: DEFAULT_HOME_PAGE_IMAGES.impactStatImages.consultationsCompleted,
   },
 ];
 
@@ -70,9 +92,9 @@ export const DEFAULT_PARTNERS: Partner[] = [
   { id: 'p6', name: 'MTU University' },
 ];
 
-const HERO_IMAGE = '/images/hero image second choice.png';
+const HERO_IMAGE = DEFAULT_HOME_PAGE_IMAGES.heroImage;
 const ABOUT_IMAGE = '/images/hero_about_new.webp';
-const CTA_IMAGE = '/images/cta-left.jpg';
+const CTA_IMAGE = DEFAULT_HOME_PAGE_IMAGES.donationCtaImage;
 
 function formatStat(value: number): string {
   if (value <= 0) return '0';
@@ -158,7 +180,7 @@ export function buildImpactStatsFromContent(works: Work[], articles: Article[]):
       number: formatStat(patientsScreened),
       label: 'Patients Screened',
       description: 'Across mobile clinics and screening missions.',
-      image: PATIENTS_SCREENED_IMAGE,
+      image: DEFAULT_HOME_PAGE_IMAGES.impactStatImages.patientsScreened,
     });
   }
 
@@ -168,7 +190,7 @@ export function buildImpactStatsFromContent(works: Work[], articles: Article[]):
       number: formatStat(communities),
       label: 'Communities Reached',
       description: 'Towns and regions served across Africa.',
-      image: '/images/impact-2.jpg',
+      image: DEFAULT_HOME_PAGE_IMAGES.impactStatImages.communitiesReached,
     });
   }
 
@@ -178,7 +200,7 @@ export function buildImpactStatsFromContent(works: Work[], articles: Article[]):
       number: formatStat(consultations),
       label: 'Consultations Completed',
       description: 'Specialist ENT consultations delivered.',
-      image: CONSULTATIONS_COMPLETED_IMAGE,
+      image: DEFAULT_HOME_PAGE_IMAGES.impactStatImages.consultationsCompleted,
     });
   }
 
@@ -190,6 +212,61 @@ export function buildImpactStatsFromWorks(works: Work[]): ImpactStat[] {
   return buildImpactStatsFromContent(works, []);
 }
 
+function applyHomeImpactImages(
+  stats: ImpactStat[],
+  overrides: Partial<HomePageImagesConfig>,
+  defaults: HomePageImagesConfig
+): ImpactStat[] {
+  return stats.map((stat) => {
+    const category = categorizeImpactLabel(stat.label);
+    if (category === 'patients') {
+      return {
+        ...stat,
+        image: resolveCmsImageFromSources(
+          overrides.impactStatImages?.patientsScreened,
+          stat.image,
+          defaults.impactStatImages.patientsScreened
+        ),
+      };
+    }
+    if (category === 'communities') {
+      return {
+        ...stat,
+        image: resolveCmsImageFromSources(
+          overrides.impactStatImages?.communitiesReached,
+          stat.image,
+          defaults.impactStatImages.communitiesReached
+        ),
+      };
+    }
+    if (category === 'consultations') {
+      return {
+        ...stat,
+        image: resolveCmsImageFromSources(
+          overrides.impactStatImages?.consultationsCompleted,
+          stat.image,
+          defaults.impactStatImages.consultationsCompleted
+        ),
+      };
+    }
+    return stat;
+  });
+}
+
+function resolveHowToHelpCardImages(
+  overrides: Partial<HomePageImagesConfig>,
+  homepage: HomepageConfig,
+  defaults: HomePageImagesConfig
+): string[] {
+  return defaults.howToHelpCardImages.map((fallback, index) =>
+    resolveCmsImageFromSources(
+      overrides.howToHelpCardImages?.[index],
+      homepage.howToHelpCardImages?.[index],
+      fallback
+    )
+  );
+}
+
 export function resolveHomepage(
   homepage: HomepageConfig,
   siteSettings: SiteSettings,
@@ -197,7 +274,13 @@ export function resolveHomepage(
   articles: Article[] = []
 ): HomepageConfig {
   const computedStats = buildImpactStatsFromContent(works, articles);
-  const impactStats = computedStats.length > 0 ? computedStats : DEFAULT_IMPACT_STATS;
+  const homePageOverrides = normalizeHomePageConfig(siteSettings.homePage);
+  const homePageDefaults = mergeHomePageConfig(siteSettings.homePage);
+  const impactStats = applyHomeImpactImages(
+    computedStats.length > 0 ? computedStats : DEFAULT_IMPACT_STATS,
+    homePageOverrides,
+    homePageDefaults
+  );
 
   const aboutBody =
     homepage.aboutBody ||
@@ -212,7 +295,11 @@ export function resolveHomepage(
       homepage.heroSubtitle ||
       siteSettings.mission ||
       'Your support powers life-changing outreach, screening, consultations, and specialist care in underserved communities.',
-    heroImage: homepage.heroImage || HERO_IMAGE,
+    heroImage: resolveCmsImageFromSources(
+      homePageOverrides.heroImage,
+      homepage.heroImage,
+      HERO_IMAGE
+    ),
     heroCaption: homepage.heroCaption || siteSettings.motto || 'African for African',
     primaryCtaLabel: homepage.primaryCtaLabel || 'Support Our Mission',
     primaryCtaLink: homepage.primaryCtaLink || '/donate',
@@ -233,7 +320,17 @@ export function resolveHomepage(
     donationCtaBody:
       homepage.donationCtaBody ||
       'Every donation funds real ENT care — consultations, medicine, hearing tests, and outreach days in communities that need it most.',
-    donationCtaImage: homepage.donationCtaImage || CTA_IMAGE,
+    donationCtaImage: resolveCmsImageFromSources(
+      homePageOverrides.donationCtaImage,
+      homepage.donationCtaImage,
+      CTA_IMAGE
+    ),
+    ctaEquipmentImage: resolveCmsImageFromSources(
+      homePageOverrides.ctaEquipmentImage,
+      homepage.ctaEquipmentImage,
+      DEFAULT_HOME_PAGE_IMAGES.ctaEquipmentImage
+    ),
+    howToHelpCardImages: resolveHowToHelpCardImages(homePageOverrides, homepage, homePageDefaults),
     faqItems: homepage.faqItems.length > 0 ? homepage.faqItems : DEFAULT_FAQ_ITEMS,
     partners: homepage.partners.length > 0 ? homepage.partners : DEFAULT_PARTNERS,
   };

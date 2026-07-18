@@ -26,6 +26,19 @@ export interface ClerkAuthRequest extends Request {
   };
 }
 
+function logClerkAuthFailure(error: unknown, path: string) {
+  const reason = typeof error === 'object' && error !== null && 'reason' in error
+    ? String((error as { reason?: string }).reason)
+    : undefined;
+
+  if (reason === 'token-expired') {
+    logger.warn('Clerk token expired', { path });
+    return;
+  }
+
+  logger.error('Clerk token verification failed:', error);
+}
+
 export async function requireClerkAuth(
   req: ClerkAuthRequest,
   res: Response,
@@ -43,7 +56,7 @@ export async function requireClerkAuth(
     try {
       verified = await clerkClient.verifyToken(token);
     } catch (error) {
-      logger.error('Clerk token verification failed:', error);
+      logClerkAuthFailure(error, req.path);
       throw new ApiError(401, 'Invalid or expired token');
     }
 
@@ -80,7 +93,7 @@ export async function requireAuth(req: AuthRequest, res: Response, next: NextFun
     try {
       clerkUser = await clerkClient.verifyToken(token);
     } catch (error) {
-      logger.error('Clerk token verification failed:', error);
+      logClerkAuthFailure(error, req.path);
       throw new ApiError(401, 'Invalid or expired token');
     }
 

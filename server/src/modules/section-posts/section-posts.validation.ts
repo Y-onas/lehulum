@@ -72,6 +72,7 @@ const researchPostBaseSchema = z.object({
   publicationSource: z.string().max(100).optional(),
   publishedDate: z.string().optional(),
   teamMemberIds: z.array(z.string()).min(1, 'At least one team member must be selected'),
+  previewImageUrl: z.union([z.string().url().max(2000), z.literal('')]).optional(),
   status: z.enum(['draft', 'published', 'archived']).default('draft'),
   isFeatured: z.boolean().default(false),
   seoTitle: z.string().max(255).optional(),

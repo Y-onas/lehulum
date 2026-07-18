@@ -1,15 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { Menu, X, Search, ChevronRight, ChevronDown, ArrowLeft, Globe } from 'lucide-react';
-import {
-  Facebook,
-  Instagram,
-  Linkedin,
-  Youtube,
-  MessageCircle,
-} from 'lucide-react';
 import { useSiteSettings, useLocations } from '@/contexts/CMSContext';
 import OptimizedImage from '@/components/shared/OptimizedImage';
+import SocialLinksList from '@/components/shared/SocialLinksList';
 
 const othersLinks = [
   { label: 'Tele Health', href: '/telehealth' },
@@ -349,16 +343,14 @@ export default function Navigation() {
                 </div>
                 )}
 
-                <div className="px-6 py-8 flex items-center gap-5 border-t border-white/10">
-                  {Object.entries(settings.socialLinks).map(([name, href]) => (
-                    <a key={name} href={href} className="text-white/40 hover:text-white transition-colors capitalize" aria-label={name}>
-                      {name === 'youtube' && <Youtube size={22} />}
-                      {name === 'facebook' && <Facebook size={22} />}
-                      {name === 'instagram' && <Instagram size={22} />}
-                      {name === 'linkedin' && <Linkedin size={22} />}
-                      {name === 'twitter' && <MessageCircle size={22} />}
-                    </a>
-                  ))}
+                <div className="px-6 py-8 border-t border-white/10">
+                  <SocialLinksList
+                    links={settings.socialLinks}
+                    layout="icons"
+                    className="flex items-center gap-5"
+                    linkClassName="text-white/40 hover:text-white transition-colors"
+                    iconSize={22}
+                  />
                 </div>
               </>
             ) : (

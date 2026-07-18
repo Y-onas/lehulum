@@ -194,6 +194,7 @@ export interface Video extends BaseContent {
   locationId?: string;
   date: string;
   category: string;
+  videoGroup?: 'work' | 'story' | 'campaign' | 'other';
   relatedPatientStoryId?: string;
   relatedCampaignId?: string;
   consentConfirmed: boolean;
@@ -264,8 +265,24 @@ export interface HomepageConfig {
   donationCtaHeadline: string;
   donationCtaBody: string;
   donationCtaImage: string;
+  ctaEquipmentImage: string;
+  howToHelpCardImages: string[];
   faqItems: FaqItem[];
   partners: Partner[];
+}
+
+export interface HomePageImpactStatImages {
+  patientsScreened: string;
+  communitiesReached: string;
+  consultationsCompleted: string;
+}
+
+export interface HomePageImagesConfig {
+  heroImage: string;
+  donationCtaImage: string;
+  ctaEquipmentImage: string;
+  impactStatImages: HomePageImpactStatImages;
+  howToHelpCardImages: string[];
 }
 
 export interface ContactPageConfig {
@@ -311,12 +328,14 @@ export interface SiteSettings {
   youtubeChannel: string;
   footerMarqueeWords: string[];
   footerLinks: { label: string; href: string }[];
+  footerText: string;
   mission: string;
   vision: string;
   aboutHistory: string;
   values: string[];
   aboutPage: AboutPageConfig;
   contactPage: ContactPageConfig;
+  homePage: Partial<HomePageImagesConfig>;
 }
 
 export interface AdminUser {

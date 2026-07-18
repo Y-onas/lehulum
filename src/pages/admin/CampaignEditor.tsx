@@ -23,7 +23,6 @@ import { adminDraftId } from '@/lib/admin-form-draft';
 import {
   requiredField,
   positiveNumberField,
-  nonNegativeNumberField,
   validateLinkedVideos,
 } from '@/lib/admin-form';
 
@@ -42,7 +41,6 @@ const emptyForm = {
   heroImageUrl: '',
   locationId: '',
   goalAmount: '',
-  raisedAmountManual: '0',
   currency: 'ETB',
   startDate: '',
   endDate: '',
@@ -139,7 +137,6 @@ export default function CampaignEditor() {
         heroImageUrl: campaign.hero_image_url || '',
         locationId: campaign.location_id || '',
         goalAmount: campaign.goal_amount?.toString() || '',
-        raisedAmountManual: campaign.raised_amount_manual?.toString() || '0',
         currency: campaign.currency || 'ETB',
         startDate: toDateInput(campaign.start_date),
         endDate: toDateInput(campaign.end_date),
@@ -170,9 +167,6 @@ export default function CampaignEditor() {
       : null;
     if (goalError) errors.goalAmount = goalError;
 
-    const raisedError = nonNegativeNumberField(form.raisedAmountManual, 'Raised amount');
-    if (raisedError) errors.raisedAmountManual = raisedError;
-
     Object.assign(errors, validateLinkedVideos(linkedVideos));
 
     if (Object.keys(errors).length > 0) {
@@ -182,7 +176,6 @@ export default function CampaignEditor() {
     }
 
     const goalAmount = form.goalAmount ? Number(form.goalAmount) : undefined;
-    const raisedAmountManual = form.raisedAmountManual ? Number(form.raisedAmountManual) : 0;
 
     const payload = {
       title: form.title.trim(),
@@ -191,7 +184,6 @@ export default function CampaignEditor() {
       heroImageId: form.heroImageId || (isNew ? undefined : null),
       locationId: form.locationId || (isNew ? undefined : null),
       goalAmount,
-      raisedAmountManual,
       currency: (form.currency || 'ETB').toUpperCase(),
       startDate: form.startDate || (isNew ? undefined : null),
       endDate: form.endDate || (isNew ? undefined : null),
@@ -303,7 +295,7 @@ export default function CampaignEditor() {
             <div className="bg-white rounded-lg border border-gray-200 p-6">
               <h2 className="text-sm font-semibold text-gray-700 mb-4">Fundraising Details</h2>
               <div className="space-y-4">
-                <div className="grid sm:grid-cols-3 gap-4">
+                <div className="grid sm:grid-cols-2 gap-4">
                   <FormField label="Goal amount" htmlFor="goalAmount" optional error={fieldErrors.goalAmount}>
                     <Input
                       id="goalAmount"
@@ -318,20 +310,6 @@ export default function CampaignEditor() {
                       className={fieldInputClass(Boolean(fieldErrors.goalAmount), 'mt-0')}
                     />
                   </FormField>
-                  <FormField label="Raised amount" htmlFor="raisedAmountManual" optional error={fieldErrors.raisedAmountManual}>
-                    <Input
-                      id="raisedAmountManual"
-                      type="number"
-                      min="0"
-                      step="0.01"
-                      value={form.raisedAmountManual}
-                      onChange={(e) => {
-                        setForm({ ...form, raisedAmountManual: e.target.value });
-                        clearFieldError('raisedAmountManual');
-                      }}
-                      className={fieldInputClass(Boolean(fieldErrors.raisedAmountManual), 'mt-0')}
-                    />
-                  </FormField>
                   <FormField label="Currency" htmlFor="currency" optional>
                     <Input
                       id="currency"
@@ -342,6 +320,9 @@ export default function CampaignEditor() {
                     />
                   </FormField>
                 </div>
+                <p className="text-[11px] text-gray-500">
+                  Donations collected via Chapa are tracked automatically from successful payments.
+                </p>
                 <div className="grid sm:grid-cols-2 gap-4">
                   <div>
                     <Label htmlFor="startDate">Start Date</Label>

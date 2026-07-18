@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import Navigation from '@/sections/Navigation';
 import Footer from '@/sections/Footer';
 import PageHero, { PageContainer } from '@/components/shared/PageHero';
@@ -7,44 +7,73 @@ import SearchBar from '@/components/shared/SearchBar';
 import { useVideos, useLocations } from '@/contexts/CMSContext';
 import { Button } from '@/components/ui/button';
 import { Grid, List } from 'lucide-react';
+import {
+  VIDEO_GROUP_TABS,
+  VIDEO_GROUPS,
+  filterVideosByGroup,
+  getVideoGroupLabel,
+  groupVideosByCategory,
+  type VideoGroupFilter,
+} from '@/lib/videoCategories';
 
 export default function VideosPage() {
   const videos = useVideos();
   const locations = useLocations();
   const [searchQuery, setSearchQuery] = useState('');
-  const [categoryFilter, setCategoryFilter] = useState('');
+  const [groupFilter, setGroupFilter] = useState<VideoGroupFilter>('all');
   const [locationFilter, setLocationFilter] = useState('');
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
 
-  // Get unique categories from videos
-  const categories = Array.from(new Set(videos.map((v) => v.category).filter(Boolean)));
-  const featured = videos.filter((v) => v.featured);
+  const searchFiltered = useMemo(() => {
+    const query = searchQuery.trim().toLowerCase();
+    if (!query) return videos;
 
-  const filtered = videos.filter((v) => {
-    if (searchQuery) {
-      const query = searchQuery.toLowerCase();
-      const matchTitle = v.title.toLowerCase().includes(query);
-      const matchDesc = v.description?.toLowerCase().includes(query);
-      if (!matchTitle && !matchDesc) return false;
-    }
-    if (categoryFilter && v.category !== categoryFilter) return false;
-    if (locationFilter && v.locationId !== locationFilter) return false;
-    return true;
-  });
+    return videos.filter((video) => {
+      const matchTitle = video.title.toLowerCase().includes(query);
+      const matchDesc = video.description?.toLowerCase().includes(query);
+      return matchTitle || matchDesc;
+    });
+  }, [videos, searchQuery]);
+
+  const locationFiltered = useMemo(() => {
+    if (!locationFilter) return searchFiltered;
+    return searchFiltered.filter((video) => video.locationId === locationFilter);
+  }, [searchFiltered, locationFilter]);
+
+  const filtered = useMemo(
+    () => filterVideosByGroup(locationFiltered, groupFilter),
+    [locationFiltered, groupFilter],
+  );
+
+  const grouped = useMemo(() => groupVideosByCategory(locationFiltered), [locationFiltered]);
+
+  const featured = useMemo(
+    () => locationFiltered.filter((video) => video.featured),
+    [locationFiltered],
+  );
 
   const clearFilters = () => {
     setSearchQuery('');
-    setCategoryFilter('');
+    setGroupFilter('all');
     setLocationFilter('');
   };
+
+  const hasActiveFilters = Boolean(groupFilter !== 'all' || locationFilter || searchQuery);
+
+  const renderVideoGrid = (items: typeof filtered) => (
+    <div className={viewMode === 'grid' ? 'grid sm:grid-cols-2 lg:grid-cols-3 gap-8' : 'space-y-6'}>
+      {items.map((video) => (
+        <VideoCard key={video.id} video={video} layout={viewMode === 'list' ? 'list' : 'grid'} />
+      ))}
+    </div>
+  );
 
   return (
     <>
       <Navigation />
       <PageHero title="Videos" subtitle="Field documentation from our outreach missions" image="/images/cinematic-bg.jpg" />
       <PageContainer>
-        {/* Featured Videos */}
-        {featured.length > 0 && !searchQuery && (
+        {featured.length > 0 && !hasActiveFilters && (
           <div className="mb-12">
             <h2 className="text-2xl font-bold mb-6">Featured Videos</h2>
             <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -55,7 +84,6 @@ export default function VideosPage() {
           </div>
         )}
 
-        {/* Search Bar */}
         <div className="mb-8">
           <SearchBar
             onSearch={setSearchQuery}
@@ -64,37 +92,38 @@ export default function VideosPage() {
           />
         </div>
 
-        {/* Filters */}
-        <div className="flex flex-wrap items-center gap-4 mb-8">
-          {categories.length > 0 && (
-            <select
-              value={categoryFilter}
-              onChange={(e) => setCategoryFilter(e.target.value)}
-              className="px-4 py-2 rounded-full border border-black/10 text-sm"
+        <div className="mb-6 flex flex-wrap gap-2">
+          {VIDEO_GROUP_TABS.map((tab) => (
+            <button
+              key={tab.value}
+              type="button"
+              onClick={() => setGroupFilter(tab.value)}
+              className={`rounded-full px-4 py-2 text-sm font-medium transition-colors ${
+                groupFilter === tab.value
+                  ? 'bg-[#050505] text-white'
+                  : 'border border-black/10 bg-white text-[#333333] hover:border-[#F5C400] hover:text-[#050505]'
+              }`}
             >
-              <option value="">All Categories</option>
-              {categories.map((cat) => (
-                <option key={cat} value={cat}>
-                  {cat}
-                </option>
-              ))}
-            </select>
-          )}
+              {tab.label}
+            </button>
+          ))}
+        </div>
 
+        <div className="flex flex-wrap items-center gap-4 mb-8">
           <select
             value={locationFilter}
             onChange={(e) => setLocationFilter(e.target.value)}
             className="px-4 py-2 rounded-full border border-black/10 text-sm"
           >
             <option value="">All Locations</option>
-            {locations.map((l) => (
-              <option key={l.id} value={l.id}>
-                {l.name}
+            {locations.map((location) => (
+              <option key={location.id} value={location.id}>
+                {location.name}
               </option>
             ))}
           </select>
 
-          {(categoryFilter || locationFilter || searchQuery) && (
+          {hasActiveFilters && (
             <Button variant="ghost" size="sm" onClick={clearFilters}>
               Clear Filters
             </Button>
@@ -122,13 +151,39 @@ export default function VideosPage() {
           </span>
         </div>
 
-        {/* Results */}
         {filtered.length > 0 ? (
-          <div className={viewMode === 'grid' ? 'grid sm:grid-cols-2 lg:grid-cols-3 gap-8' : 'space-y-6'}>
-            {filtered.map((video) => (
-              <VideoCard key={video.id} video={video} />
-            ))}
-          </div>
+          groupFilter === 'all' && !searchQuery ? (
+            <div className="space-y-12">
+              {VIDEO_GROUPS.map((group) => {
+                const items = grouped[group];
+                if (items.length === 0) return null;
+
+                return (
+                  <section key={group}>
+                    <div className="mb-6 flex items-end justify-between gap-4">
+                      <div>
+                        <div className="section-label mb-2">
+                          <span className="dot-indicator" />
+                          {getVideoGroupLabel(group)}
+                        </div>
+                        <h2 className="text-2xl font-bold text-[#050505]">{getVideoGroupLabel(group)} Videos</h2>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setGroupFilter(group)}
+                        className="text-sm font-medium text-[#333333] hover:text-[#F5C400] transition-colors"
+                      >
+                        View all
+                      </button>
+                    </div>
+                    {renderVideoGrid(items)}
+                  </section>
+                );
+              })}
+            </div>
+          ) : (
+            renderVideoGrid(filtered)
+          )
         ) : (
           <div className="text-center py-16">
             <p className="text-gray-600 mb-4">No videos found matching your criteria.</p>

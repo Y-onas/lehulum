@@ -134,8 +134,10 @@ router.get(
     try {
       const { limit, offset } = getLimitOffsetParams(req.query);
       const status = typeof req.query.status === 'string' ? req.query.status : undefined;
-      const items = await paymentsService.listPayments({ status, limit, offset });
-      res.json({ success: true, data: { items, total: items.length } });
+      const donationType =
+        typeof req.query.donationType === 'string' ? req.query.donationType : undefined;
+      const result = await paymentsService.listPayments({ status, donationType, limit, offset });
+      res.json({ success: true, data: result });
     } catch (error) {
       next(error);
     }

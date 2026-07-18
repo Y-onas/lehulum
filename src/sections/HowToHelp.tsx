@@ -3,7 +3,7 @@ import { ArrowRight, ChevronLeft, ChevronRight, Ear, Pill, Bus, Heart, Stethosco
 import { useEffect, useMemo, useRef } from 'react';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import { useDonationPackages } from '@/contexts/CMSContext';
+import { useDonationPackages, useHomepage } from '@/contexts/CMSContext';
 import OptimizedImage from '@/components/shared/OptimizedImage';
 
 gsap.registerPlugin(ScrollTrigger);
@@ -19,44 +19,44 @@ const iconMap: Record<string, typeof Ear> = {
   flag: Flag,
 };
 
-const cardImages = [
-  '/images/helping.png',
-  '/images/hero_about_new.png',
-  '/images/about-clinic.png',
-  '/images/ent_specialists_clinic_new.png',
-];
-
 const CARD_GAP = 16;
-
-const fallbackHelpCards = [
-  {
-    icon: Stethoscope,
-    title: 'Fund a Consultation',
-    description: 'Support one specialist ENT consultation for a patient who cannot afford care.',
-    image: '/images/ent_specialists_clinic_new.png',
-  },
-  {
-    icon: Ear,
-    title: 'Sponsor a Hearing Test',
-    description: 'Help screen a child or adult for hearing loss during a community outreach visit.',
-    image: '/images/helping.png',
-  },
-  {
-    icon: Pill,
-    title: 'Provide Medicine',
-    description: 'Cover essential medications for ear infections and related ENT conditions.',
-    image: '/images/about-clinic.png',
-  },
-  {
-    icon: Bus,
-    title: 'Support Patient Transport',
-    description: 'Help patients travel to referral centers for follow-up specialist treatment.',
-    image: '/images/hero_about_new.png',
-  },
-];
 
 export default function HowToHelp() {
   const packages = useDonationPackages();
+  const hp = useHomepage();
+  const cardImages = hp.howToHelpCardImages;
+
+  const fallbackHelpCards = useMemo(
+    () =>
+      cardImages.map((image, index) => {
+        const defaults = [
+          {
+            icon: Stethoscope,
+            title: 'Fund a Consultation',
+            description: 'Support one specialist ENT consultation for a patient who cannot afford care.',
+          },
+          {
+            icon: Ear,
+            title: 'Sponsor a Hearing Test',
+            description: 'Help screen a child or adult for hearing loss during a community outreach visit.',
+          },
+          {
+            icon: Pill,
+            title: 'Provide Medicine',
+            description: 'Cover essential medications for ear infections and related ENT conditions.',
+          },
+          {
+            icon: Bus,
+            title: 'Support Patient Transport',
+            description: 'Help patients travel to referral centers for follow-up specialist treatment.',
+          },
+        ];
+        const fallback = defaults[index] ?? defaults[0];
+        return { ...fallback, image };
+      }),
+    [cardImages]
+  );
+
   const helpCards = useMemo(
     () =>
       packages.length > 0
@@ -67,7 +67,7 @@ export default function HowToHelp() {
             image: cardImages[index % cardImages.length] || cardImages[0],
           }))
         : fallbackHelpCards,
-    [packages],
+    [packages, cardImages, fallbackHelpCards]
   );
 
   const sectionRef = useRef<HTMLElement>(null);
